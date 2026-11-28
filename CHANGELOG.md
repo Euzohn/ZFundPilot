@@ -4,6 +4,11 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [Unreleased]
+
+### Changed
+- Dockerfile apt 层换阿里云 Debian 镜像（`sed` 替换 `debian.sources` 中 `deb.debian.org` → `mirrors.aliyun.com`，debian 与 debian-security 条目一并覆盖）：此前 npm/pip 均有国内镜像唯独 apt 走官方源，国内服务器冷重建时 apt 层实测 1002 秒（v0.29.0 部署撞上基础镜像 digest 更新/构建缓存被 prune 挤出致全层重建）；换源后该层降至秒级。仅构建加速，运行时行为零变化；DEPLOY.md 镜像说明同步
+
 ## [0.29.0] - 2026-11-29
 
 ### Added

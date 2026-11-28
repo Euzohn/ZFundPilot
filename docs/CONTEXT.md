@@ -578,6 +578,10 @@ cd frontend && npx tsc --noEmit   # 前端类型检查
 
 ## 十二、当前工作状态
 
+### [Unreleased]
+
+- chore: Dockerfile apt 层换阿里云 Debian 源（`debian.sources` deb822 sed 替换）——npm/pip 有镜像唯独 apt 走 deb.debian.org，国内冷重建实测 1002 秒；换源后秒级。仅构建加速，运行时无变化；CHANGELOG/DEPLOY 同步
+
 ### [0.29.0] - 2026-11-29
 
 - fix: 修复 DeepSeek Flash 联网搜索和首次测试连接。聊天使用 Chat Completions（`/chat/completions`），只为官方 `deepseek-flash` 启用 `deepseek_web_search`。使用官方 API 实测两轮联网均成功，历史助手消息只回传正文。设置页按后端测试结果显示联网能力，生成中断时保留已收到的正文并提示重试。

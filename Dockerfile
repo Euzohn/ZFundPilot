@@ -13,7 +13,10 @@ WORKDIR /app
 
 # 设置时区为 Asia/Shanghai（修复 datetime.now() 返回 UTC 的问题）
 ENV TZ=Asia/Shanghai
-RUN apt-get update && apt-get install -y --no-install-recommends tzdata libjpeg62-turbo && \
+# Debian 官方源 deb.debian.org 在国内服务器极慢（实测 apt 层 17 分钟），
+# 换阿里云镜像（deb822 格式，debian 与 debian-security 条目一并覆盖）
+RUN sed -i 's|deb.debian.org|mirrors.aliyun.com|g' /etc/apt/sources.list.d/debian.sources && \
+    apt-get update && apt-get install -y --no-install-recommends tzdata libjpeg62-turbo && \
     ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && \
     rm -rf /var/lib/apt/lists/*
 

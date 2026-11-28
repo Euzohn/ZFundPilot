@@ -71,8 +71,8 @@ export ZFUNDPILOT_BASE_URL=http://localhost:8000
 | Scope | 允许的工具 |
 |---|---|
 | `portfolio:read` | `portfolio-summary`、`positions`、`returns`、`portfolio-curve`、`benchmark`、`industry-exposure` |
-| `funds:read` | `funds/{code}`、`funds/compare`、`search`、`screen`、`backtest/dca`、`valuation`、`refresh/{job_id}`（回测任务） |
-| `health:read` | `data-status`、`portfolio-health`、`risk-report` |
+| `funds:read` | `funds/{code}`、`funds/{code}/insights`、`funds/compare`、`search`、`screen`、`backtest/dca`、`valuation`、`refresh/{job_id}`（回测任务） |
+| `health:read` | `data-status`、`portfolio-health`、`risk-report`、`notifications` |
 | `transactions:read` | `transactions`、`transactions/{tx_id}` |
 | `watchlist:read` | `watchlist` |
 | `alerts:read` | `alerts` |
@@ -224,7 +224,7 @@ Authorization: Bearer zfag_xxxxxxxx
 
 ### 限流
 
-每个 token、每个端点默认 **120 次/分钟**。路径参数按同一端点计（例如不同基金代码共用 `funds/{code}` 的额度），避免通过枚举代码绕过限流。较重端点使用更低限额：`search` 为 60 次/分钟，`screen`、`backtest/dca`、`benchmark`、`industry-exposure` 为 20 次/分钟；自选写端点（`POST`/`PATCH`/`DELETE watchlist`）为 30 次/分钟且与同路径的 `GET` 分开计数，`POST refresh` 为 10 次/分钟（联网抓取，避免高频触发），`POST /api/agent/tools/transactions`（可信单笔直记）为 10 次/分钟且与同路径的 `GET` 流水列表分开计数。筛选无论是否补指标都共用同一个桶，切换参数不能绕过。超限返回 `429`，并按 `Retry-After` 秒数重试。限流与指标增强的并发上限都是**进程内**状态，多 worker 部署时各进程独立计数。
+每个 token、每个端点默认 **120 次/分钟**。路径参数按同一端点计（例如不同基金代码共用 `funds/{code}` 的额度），避免通过枚举代码绕过限流。较重端点使用更低限额：`search` 为 60 次/分钟，`screen`、`backtest/dca`、`benchmark`、`industry-exposure`、`funds/{code}/insights` 为 20 次/分钟；自选写端点（`POST`/`PATCH`/`DELETE watchlist`）为 30 次/分钟且与同路径的 `GET` 分开计数，`POST refresh` 为 10 次/分钟（联网抓取，避免高频触发），`POST /api/agent/tools/transactions`（可信单笔直记）为 10 次/分钟且与同路径的 `GET` 流水列表分开计数。筛选无论是否补指标都共用同一个桶，切换参数不能绕过。超限返回 `429`，并按 `Retry-After` 秒数重试。限流与指标增强的并发上限都是**进程内**状态，多 worker 部署时各进程独立计数。
 
 ### OpenAPI / Swagger
 
@@ -258,6 +258,7 @@ FastAPI 自动生成以下页面：
 | `get_benchmark_comparison` | `GET` | `/api/agent/tools/benchmark` | portfolio:read | 只读 | 只读 | 否 | codes 1-20 | validation_error, insufficient_scope, rate_limited |
 | `get_data_status` | `GET` | `/api/agent/tools/data-status` | health:read | 只读 | 只读 | 否 | — | validation_error, insufficient_scope, rate_limited |
 | `get_fund_detail` | `GET` | `/api/agent/tools/funds/{code}` | funds:read | 只读 | 只读 | 否 | nav_limit 1-250 (default 30) | validation_error, insufficient_scope, rate_limited, not_found |
+| `get_fund_insights` | `GET` | `/api/agent/tools/funds/{code}/insights` | funds:read | 只读 | 只读 | 否 | ranking_limit 1-1000 (default 120) | validation_error, insufficient_scope, rate_limited, not_found |
 | `get_index_valuation` | `GET` | `/api/agent/tools/valuation` | funds:read | 只读 | 只读 | 否 | — | validation_error, insufficient_scope, rate_limited, not_found |
 | `get_industry_exposure` | `GET` | `/api/agent/tools/industry-exposure` | portfolio:read | 只读 | 只读 | 否 | — | validation_error, insufficient_scope, rate_limited |
 | `get_job_status` | `GET` | `/api/agent/tools/refresh/{job_id}` | data:refresh / funds:read（按 `job_type` 复核） | 只读 | 只读 | 否 | — | validation_error, insufficient_scope, rate_limited, not_found |
@@ -270,6 +271,7 @@ FastAPI 自动生成以下页面：
 | `get_transaction` | `GET` | `/api/agent/tools/transactions/{tx_id}` | transactions:read | 只读 | 只读 | 否 | — | validation_error, insufficient_scope, rate_limited, not_found |
 | `list_alerts` | `GET` | `/api/agent/tools/alerts` | alerts:read | 只读 | 只读 | 否 | limit 1-200 (default 50) | validation_error, insufficient_scope, rate_limited |
 | `list_auto_invest_plans` | `GET` | `/api/agent/tools/auto-invest-plans` | plans:read | 只读 | 只读 | 否 | limit 1-200 (default 50) | validation_error, insufficient_scope, rate_limited |
+| `list_notifications` | `GET` | `/api/agent/tools/notifications` | health:read | 只读 | 只读 | 否 | limit 1-200 (default 50) | validation_error, insufficient_scope, rate_limited |
 | `list_operation_proposals` | `GET` | `/api/agent/tools/proposals` | transactions/plans/alerts:propose 任一 | 只读 | 只读 | 否 | limit 1-200 (default 50) | validation_error, insufficient_scope, rate_limited |
 | `list_positions` | `GET` | `/api/agent/tools/positions` | portfolio:read | 只读 | 只读 | 否 | limit 1-500 (default 200) | validation_error, insufficient_scope, rate_limited |
 | `list_transactions` | `GET` | `/api/agent/tools/transactions` | transactions:read | 只读 | 只读 | 否 | limit 1-200 (default 50); offset >=0 | validation_error, insufficient_scope, rate_limited |
@@ -1288,6 +1290,42 @@ curl -s -X POST "$ZFUNDPILOT_BASE_URL/api/agent/tools/precheck/backfill" \
 
 > 百分位由历史序列自算：默认近 10 年窗口（`window="10y"`），历史不足 10 年用全历史（`window="all"`，`history_months` 标注实际跨度）；温度按 PE(TTM) 百分位分档：<30 `low` / 30–70 `fair` / >70 `high`，数据缺失为 `unknown`。抓取失败保留旧值并标 `stale=true`，无旧值单只降级 `ok=false`（附 `message`），不抛 500、不影响其他指数；`degraded` 表示存在 stale 或不可用指数，`as_of` 只统计 `ok` 指数的数据日期，`refreshing`/`progress` 反映后台刷新状态。仅供参考，非投资建议。
 
+### 5.27 `GET /api/agent/tools/funds/{code}/insights`
+
+基金深度档案（重仓股与资产配置、同类排名走势、经理/规模/费率），scope：`funds:read`。复用网页基金详情的三条读路径（`fetch_fund_holdings` / `fetch_fund_ranking` / `fetch_fund_profile`，各自 1h TTL 缓存）；**不提供强制刷新参数**。基金须已收录（未收录 `404 not_found`），代码非 6 位数字 `400`。
+
+参数：
+
+| 参数 | 类型 | 默认 | 说明 |
+|---|---|---|---|
+| `code` | string | 必填 | 6 位基金代码（路径参数） |
+| `ranking_limit` | int | 120 | 排名走势只返回最近 N 个点（1–1000）；`total_points` 给出完整长度 |
+
+`data` 字段：`fund_code`、`holdings`、`ranking`、`profile`、`degraded`、`note`。三个分区各自携带 `ok/message/code`：
+
+- `holdings`：`holdings[]`（`{stock_code, stock_name, weight, shares, market_value, quarter}`，`weight` 为占净值比小数、`shares` 单位万股、`market_value` 单位万元）+ `stock_ratio/bond_ratio/cash_ratio/other_ratio` + `quarter`（报告期）。
+- `ranking`：`points[]`（`{date, percentile}`，百分位 0–100，**越低越好**）+ `total_points`。
+- `profile`：`manager`、`manager_career_days`、`scale`（亿元）、`tenure_return`（%）、`management_fee/custodian_fee/sales_fee`（年化）、`risk_level`、`institution_ratio/individual_ratio/internal_ratio`（%）、`holder_report_date`。
+
+> 单区抓取失败只降级该区（`ok=false` 附 `message`，如 `no_data`/`parse_error`），顶层 `degraded=true`，不抛 500、不影响其他分区。数据来自外部抓取，季报口径存在滞后。仅供参考，非投资建议。
+
+### 5.28 `GET /api/agent/tools/notifications`
+
+统一站内通知列表（只读），scope：`health:read`。复用网页通知中心读路径（`db.list_notifications`），按 id 倒序分页。**只读**：标记已读/忽略仍仅限网页操作，本工具不写任何通知状态（P3 决策 D5 落地）。
+
+参数：
+
+| 参数 | 类型 | 默认 | 说明 |
+|---|---|---|---|
+| `status` | string | 空（全部） | 展示态过滤：`unread` / `read` / `dismissed`；非法值 `400` |
+| `source_type` | string | 空（全部） | 事件源过滤：`dividend` / `tpsl` / `auto_invest` / `job` / `nav_update` / `data_health`；非法值 `400` |
+| `limit` | int | 50 | 每页条数（1–200） |
+| `offset` | int | 0 | 偏移 |
+
+`data` 字段：`count`、`total`、`pagination{limit,offset,total,has_more}`、`notifications[]`。每条通知含 `id`、`source_type`、`source_id`、`title_code`、`title_params`（已解析为对象）、`status`、`created_at`、`read_at` 等。标题为结构化码（`title_code` + `title_params`），由调用方按语言渲染，与网页通知中心同一套 i18n 码。
+
+> `status` 是 UI 展示态（unread/read/dismissed），不是业务处理状态；分红/止盈止损的业务状态请用 `list_alerts`（pending/confirmed/ignored）。
+
 ### MCP 适配层（可选）
 
 仓库内置一个 stdio MCP 桥接，把上述工具封装成 MCP 工具，供 Claude Desktop、Cursor 等客户端直接调用。它只是带 Agent token 的 HTTP 客户端，不访问数据库，鉴权、scope 与限流完全复用 HTTP 入口。
@@ -1319,12 +1357,12 @@ Claude Desktop 配置示例（`claude_desktop_config.json`）：
 }
 ```
 
-暴露的 MCP 工具：`get_portfolio_summary`、`get_data_status`、`list_positions`、`get_fund_detail`、`get_portfolio_health`、`get_returns`、`compare_funds`、`list_transactions`、`get_transaction`、`list_watchlist`、`list_alerts`、`list_auto_invest_plans`、`get_portfolio_curve`、`get_benchmark_comparison`、`get_risk_report`、`get_industry_exposure`、`get_index_valuation`、`search_funds`、`screen_funds`、`run_dca_backtest`、`get_agent_capabilities`、`add_watchlist_item`、`update_watchlist_item`、`remove_watchlist_item`、`start_data_refresh`、`get_job_status`、`create_operation_proposal`、`list_operation_proposals`、`get_operation_proposal`、`cancel_operation_proposal`、`record_transaction`。
+暴露的 MCP 工具：`get_portfolio_summary`、`get_data_status`、`list_positions`、`get_fund_detail`、`get_fund_insights`、`get_portfolio_health`、`get_returns`、`compare_funds`、`list_transactions`、`get_transaction`、`list_watchlist`、`list_alerts`、`list_notifications`、`list_auto_invest_plans`、`get_portfolio_curve`、`get_benchmark_comparison`、`get_risk_report`、`get_industry_exposure`、`get_index_valuation`、`search_funds`、`screen_funds`、`run_dca_backtest`、`get_agent_capabilities`、`add_watchlist_item`、`update_watchlist_item`、`remove_watchlist_item`、`start_data_refresh`、`get_job_status`、`create_operation_proposal`、`list_operation_proposals`、`get_operation_proposal`、`cancel_operation_proposal`、`record_transaction`。
 写工具与任务化回测（`run_dca_backtest`）需要在客户端提供 `idempotency_key`，并映射到 HTTP 的 `Idempotency-Key`；MCP 客户端只负责传参，不能替代服务端鉴权、scope 与写开关。
 
 每个 MCP 工具都带 `ToolAnnotations`（`readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint`），便于 MCP 客户端在 UI 上区分只读查询与写操作：
 
-- **只读工具**（27 个：`get_portfolio_summary`、`get_data_status`、`list_positions`、`get_fund_detail`、`get_portfolio_health`、`get_returns`、`compare_funds`、`list_transactions`、`get_transaction`、`list_watchlist`、`get_job_status`、`precheck_*`、`list_operation_proposals`、`get_operation_proposal`、`list_alerts`、`list_auto_invest_plans`、`get_portfolio_curve`、`get_benchmark_comparison`、`get_risk_report`、`get_industry_exposure`、`get_index_valuation`、`search_funds`、`screen_funds`、`run_dca_backtest`、`get_agent_capabilities`）设 `readOnlyHint=True`。
+- **只读工具**（29 个：`get_portfolio_summary`、`get_data_status`、`list_positions`、`get_fund_detail`、`get_fund_insights`、`get_portfolio_health`、`get_returns`、`compare_funds`、`list_transactions`、`get_transaction`、`list_watchlist`、`get_job_status`、`precheck_*`、`list_operation_proposals`、`get_operation_proposal`、`list_alerts`、`list_notifications`、`list_auto_invest_plans`、`get_portfolio_curve`、`get_benchmark_comparison`、`get_risk_report`、`get_industry_exposure`、`get_index_valuation`、`search_funds`、`screen_funds`、`run_dca_backtest`、`get_agent_capabilities`）设 `readOnlyHint=True`。
 - **追加型写**（`add_watchlist_item`、`start_data_refresh`、`create_operation_proposal`、`record_transaction`）设 `destructiveHint=False` + `idempotentHint=True`：只追加不覆盖，幂等键可安全重试。
 - **修改/删除/取消型写**（`update_watchlist_item`、`remove_watchlist_item`、`cancel_operation_proposal`）设 `destructiveHint=True` + `idempotentHint=True`。
 
@@ -1542,3 +1580,4 @@ curl -s -H "Authorization: Bearer $ZFUNDPILOT_AGENT_TOKEN" \
 | 2026-11-15 | `screen_funds` 指标快照新增持有结构 4 字段：`institution_ratio`/`individual_ratio`/`internal_ratio`（百分比，最新报告期）与 `holder_report_date`（`YYYY-MM-DD`）；无数据为 `null` / 空串，不补零（向后兼容，旧客户端可忽略） |
 | 2026-11-19 | P3 Phase 1：`portfolio-health` 的 `advice` 每项加性扩展四段可解释结构（`evidence`/`positions`/`simulation`/`risks`）；`simulation` 为 what-if 假设演算（非操作指令），`equity_to_bond` 带 `side` 区分权益/债券侧；旧字段与工具数/scope 不变，向后兼容 |
 | 2026-11-27 | 新增只读工具 `get_index_valuation`（`GET /api/agent/tools/valuation`，复用 `funds:read`，不新增 scope）：宽基指数 PE/PB 百分位与估值温度，复用 `valuation.list_valuations()` 读缓存（TTL 24h），不提供强制刷新参数；可选 `code` 过滤单只指数（未知代码 `404 not_found`），单只降级 `ok=false`/`stale` 不拖垮整体；MCP 同步暴露（只读注解），工具总数 33→34 |
+| 2026-11-29 | 新增 2 个只读工具（34→36，不新增 scope）：① `get_fund_insights`（`GET /api/agent/tools/funds/{code}/insights`，`funds:read`）——基金深度档案聚合持仓/同类排名/经理档案三分区，复用网页详情三条读路径（各自 1h 缓存），无强制刷新；分区独立降级（`degraded`），`ranking_limit` 1–1000（默认 120）截取最近排名点并给 `total_points`；未收录基金 `404 not_found`；限流 20 次/分钟。② `list_notifications`（`GET /api/agent/tools/notifications`，`health:read`）——统一站内通知只读列表（P3 决策 D5 落地），`status`（unread/read/dismissed）与 `source_type` 六类白名单过滤、分页；标记已读/忽略仍仅限网页，本工具不写通知状态。MCP 同步暴露（只读注解） |

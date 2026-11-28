@@ -6,6 +6,9 @@
 
 ## [Unreleased]
 
+### Added
+- 新增 2 个只读 Agent/MCP 工具（34→36，只读 27→29，不新增 scope）：**① `get_fund_insights`**（`GET /api/agent/tools/funds/{code}/insights`，复用 `funds:read`）——基金深度档案一次聚合持仓（重仓股+资产配置）、同类排名走势、经理/规模/费率三分区，复用网页基金详情三条读路径（各自 1h TTL 缓存），不暴露强制刷新；分区独立携带 ok/message/code，单区失败只降级该区（顶层 degraded），不抛 500；`ranking_limit` 1–1000（默认 120）截取最近排名点并给 total_points；未收录基金 404 not_found、非 6 位代码 400；限流 20 次/分钟（与行业敞口同档）。**② `list_notifications`**（`GET /api/agent/tools/notifications`，复用 `health:read`）——统一站内通知只读列表（P3 决策 D5 落地），status（unread/read/dismissed）与 source_type 六类白名单过滤 + 分页，标题为 title_code+title_params 结构化码；标记已读/忽略仍仅限网页，Agent 不写通知状态。MCP 同步暴露（只读注解）。HTTP 测试 +3、MCP +2、能力契约 34→36，后端全量 1856、ruff 干净（前端零改动）；AGENT_API 中英（scope 表/限流/能力表/§5.27–5.28/MCP 清单/变更记录）+ README 中英同步。无依赖变更
+
 ### Changed
 - Dockerfile apt 层换阿里云 Debian 镜像（`sed` 替换 `debian.sources` 中 `deb.debian.org` → `mirrors.aliyun.com`，debian 与 debian-security 条目一并覆盖）：此前 npm/pip 均有国内镜像唯独 apt 走官方源，国内服务器冷重建时 apt 层实测 1002 秒（v0.29.0 部署撞上基础镜像 digest 更新/构建缓存被 prune 挤出致全层重建）；换源后该层降至秒级。仅构建加速，运行时行为零变化；DEPLOY.md 镜像说明同步
 

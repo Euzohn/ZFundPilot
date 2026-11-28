@@ -46,6 +46,7 @@ def test_tools_registered():
         "get_data_status",
         "list_positions",
         "get_fund_detail",
+        "get_fund_insights",
         "get_portfolio_health",
         "get_returns",
         "compare_funds",
@@ -53,6 +54,7 @@ def test_tools_registered():
         "get_transaction",
         "list_watchlist",
         "list_alerts",
+        "list_notifications",
         "list_auto_invest_plans",
         "get_portfolio_curve",
         "get_benchmark_comparison",
@@ -444,6 +446,55 @@ def test_index_valuation_requests_expected_path(mock_api):
 
     _run(mcp_server.get_index_valuation(code="000300"))
     assert seen["params"] == {"code": "000300"}
+
+
+def test_fund_insights_requests_expected_path(mock_api):
+    seen: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["path"] = request.url.path
+        seen["params"] = dict(request.url.params)
+        return httpx.Response(200, json={"data": {"degraded": False}})
+
+    mock_api(handler)
+    result = _run(mcp_server.get_fund_insights("005827"))
+
+    assert seen["path"] == "/api/agent/tools/funds/005827/insights"
+    assert seen["params"] == {"ranking_limit": "120"}
+    assert result["data"]["degraded"] is False
+
+    _run(mcp_server.get_fund_insights("005827", ranking_limit=5))
+    assert seen["params"] == {"ranking_limit": "5"}
+
+    with pytest.raises(ToolError, match="6 digits"):
+        _run(mcp_server.get_fund_insights("abc"))
+
+
+def test_list_notifications_requests_expected_path(mock_api):
+    seen: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["path"] = request.url.path
+        seen["params"] = dict(request.url.params)
+        return httpx.Response(200, json={"data": {"notifications": []}})
+
+    mock_api(handler)
+    result = _run(mcp_server.list_notifications())
+
+    assert seen["path"] == "/api/agent/tools/notifications"
+    assert seen["params"] == {"limit": "50", "offset": "0"}
+    assert result["data"]["notifications"] == []
+
+    _run(mcp_server.list_notifications(
+        status="unread", source_type="dividend", limit=10, offset=20))
+    assert seen["params"] == {
+        "limit": "10", "offset": "20",
+        "status": "unread", "source_type": "dividend"}
+
+    with pytest.raises(ToolError, match="status"):
+        _run(mcp_server.list_notifications(status="pending"))
+    with pytest.raises(ToolError, match="source_type"):
+        _run(mcp_server.list_notifications(source_type="unknown"))
 
 
 def test_search_funds_passes_keyword_and_paging(mock_api):

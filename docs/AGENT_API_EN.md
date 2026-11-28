@@ -71,8 +71,8 @@ Request body:
 | Scope | Allowed tools |
 |---|---|
 | `portfolio:read` | `portfolio-summary`, `positions`, `returns`, `portfolio-curve`, `benchmark`, `industry-exposure` |
-| `funds:read` | `funds/{code}`, `funds/compare`, `search`, `screen`, `backtest/dca`, `valuation`, `refresh/{job_id}` (backtest jobs) |
-| `health:read` | `data-status`, `portfolio-health`, `risk-report` |
+| `funds:read` | `funds/{code}`, `funds/{code}/insights`, `funds/compare`, `search`, `screen`, `backtest/dca`, `valuation`, `refresh/{job_id}` (backtest jobs) |
+| `health:read` | `data-status`, `portfolio-health`, `risk-report`, `notifications` |
 | `transactions:read` | `transactions`, `transactions/{tx_id}` |
 | `watchlist:read` | `watchlist` |
 | `alerts:read` | `alerts` |
@@ -225,7 +225,7 @@ Successful responses share the envelope above; the fields inside `data` fall int
 
 ### Rate limiting
 
-**120 requests per minute** per token per endpoint by default. Path parameters count as the same endpoint (for example, different fund codes share the `funds/{code}` budget), so enumerating codes cannot bypass the limit. Heavier endpoints use lower limits: `search` is 60/min; `screen`, `backtest/dca`, `benchmark`, and `industry-exposure` are 20/min; watchlist writes (`POST`/`PATCH`/`DELETE`) are 30/min and count separately from `GET` on the same path; `POST refresh` is 10/min (network-fetching, so avoid high-frequency triggers); `POST /api/agent/tools/transactions` (trusted single direct write) is 10/min and counts separately from the `GET` ledger list on the same path. Screening shares one bucket whether or not metrics are requested, so switching parameters cannot bypass it. Exceeding a limit returns `429`; retry after the `Retry-After` seconds. Rate-limit and metric-enrichment concurrency are **in-process** state; multiple workers count independently.
+**120 requests per minute** per token per endpoint by default. Path parameters count as the same endpoint (for example, different fund codes share the `funds/{code}` budget), so enumerating codes cannot bypass the limit. Heavier endpoints use lower limits: `search` is 60/min; `screen`, `backtest/dca`, `benchmark`, `industry-exposure`, and `funds/{code}/insights` are 20/min; watchlist writes (`POST`/`PATCH`/`DELETE`) are 30/min and count separately from `GET` on the same path; `POST refresh` is 10/min (network-fetching, so avoid high-frequency triggers); `POST /api/agent/tools/transactions` (trusted single direct write) is 10/min and counts separately from the `GET` ledger list on the same path. Screening shares one bucket whether or not metrics are requested, so switching parameters cannot bypass it. Exceeding a limit returns `429`; retry after the `Retry-After` seconds. Rate-limit and metric-enrichment concurrency are **in-process** state; multiple workers count independently.
 
 ### OpenAPI / Swagger
 
@@ -259,6 +259,7 @@ The table below summarizes the contract metadata for all Agent tools (matching t
 | `get_benchmark_comparison` | `GET` | `/api/agent/tools/benchmark` | portfolio:read | Read | Read | No | codes 1-20 | validation_error, insufficient_scope, rate_limited |
 | `get_data_status` | `GET` | `/api/agent/tools/data-status` | health:read | Read | Read | No | — | validation_error, insufficient_scope, rate_limited |
 | `get_fund_detail` | `GET` | `/api/agent/tools/funds/{code}` | funds:read | Read | Read | No | nav_limit 1-250 (default 30) | validation_error, insufficient_scope, rate_limited, not_found |
+| `get_fund_insights` | `GET` | `/api/agent/tools/funds/{code}/insights` | funds:read | Read | Read | No | ranking_limit 1-1000 (default 120) | validation_error, insufficient_scope, rate_limited, not_found |
 | `get_index_valuation` | `GET` | `/api/agent/tools/valuation` | funds:read | Read | Read | No | — | validation_error, insufficient_scope, rate_limited, not_found |
 | `get_industry_exposure` | `GET` | `/api/agent/tools/industry-exposure` | portfolio:read | Read | Read | No | — | validation_error, insufficient_scope, rate_limited |
 | `get_job_status` | `GET` | `/api/agent/tools/refresh/{job_id}` | data:refresh / funds:read (checked by `job_type`) | Read | Read | No | — | validation_error, insufficient_scope, rate_limited, not_found |
@@ -271,6 +272,7 @@ The table below summarizes the contract metadata for all Agent tools (matching t
 | `get_transaction` | `GET` | `/api/agent/tools/transactions/{tx_id}` | transactions:read | Read | Read | No | — | validation_error, insufficient_scope, rate_limited, not_found |
 | `list_alerts` | `GET` | `/api/agent/tools/alerts` | alerts:read | Read | Read | No | limit 1-200 (default 50) | validation_error, insufficient_scope, rate_limited |
 | `list_auto_invest_plans` | `GET` | `/api/agent/tools/auto-invest-plans` | plans:read | Read | Read | No | limit 1-200 (default 50) | validation_error, insufficient_scope, rate_limited |
+| `list_notifications` | `GET` | `/api/agent/tools/notifications` | health:read | Read | Read | No | limit 1-200 (default 50) | validation_error, insufficient_scope, rate_limited |
 | `list_operation_proposals` | `GET` | `/api/agent/tools/proposals` | any of transactions/plans/alerts:propose | Read | Read | No | limit 1-200 (default 50) | validation_error, insufficient_scope, rate_limited |
 | `list_positions` | `GET` | `/api/agent/tools/positions` | portfolio:read | Read | Read | No | limit 1-500 (default 200) | validation_error, insufficient_scope, rate_limited |
 | `list_transactions` | `GET` | `/api/agent/tools/transactions` | transactions:read | Read | Read | No | limit 1-200 (default 50); offset >=0 | validation_error, insufficient_scope, rate_limited |
@@ -1285,6 +1287,42 @@ Parameters:
 
 > Percentiles are computed from history: a trailing 10-year window by default (`window="10y"`), or full history when shorter (`window="all"`, with `history_months` showing the actual span). Temperature tiers follow the PE(TTM) percentile: <30 `low` / 30–70 `fair` / >70 `high`, `unknown` when data is missing. Failed fetches keep old values with `stale=true`; without old values a single index degrades to `ok=false` (with `message`) — never a 500, never affecting other indices. `degraded` flags any stale or unavailable index, `as_of` aggregates data dates of `ok` indices only, and `refreshing`/`progress` reflect background refresh state. For reference only, not investment advice.
 
+### 5.27 `GET /api/agent/tools/funds/{code}/insights`
+
+Fund deep profile (top stock holdings and asset allocation, peer-ranking trend, manager/scale/fees), scope: `funds:read`. Reuses the three web fund-detail read paths (`fetch_fund_holdings` / `fetch_fund_ranking` / `fetch_fund_profile`, each with a 1h TTL cache); **no forced-refresh parameter is exposed**. The fund must be in the local universe (unknown funds return `404 not_found`); non-six-digit codes return `400`.
+
+Parameters:
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `code` | string | required | Six-digit fund code (path parameter) |
+| `ranking_limit` | int | 120 | Return only the most recent N ranking points (1–1000); `total_points` gives the full length |
+
+`data` fields: `fund_code`, `holdings`, `ranking`, `profile`, `degraded`, `note`. Each section carries its own `ok/message/code`:
+
+- `holdings`: `holdings[]` (`{stock_code, stock_name, weight, shares, market_value, quarter}`; `weight` is a fraction of NAV, `shares` in 10k shares, `market_value` in 10k CNY) plus `stock_ratio/bond_ratio/cash_ratio/other_ratio` and `quarter` (reporting period).
+- `ranking`: `points[]` (`{date, percentile}`, percentile 0–100, **lower is better**) plus `total_points`.
+- `profile`: `manager`, `manager_career_days`, `scale` (100M CNY), `tenure_return` (%), `management_fee/custodian_fee/sales_fee` (annualized), `risk_level`, `institution_ratio/individual_ratio/internal_ratio` (%), `holder_report_date`.
+
+> A failed section degrades alone (`ok=false` with `message`, e.g. `no_data`/`parse_error`); the top-level `degraded` flag is set — never a 500, never affecting the other sections. Data comes from external fetches; quarterly-report figures lag. For reference only, not investment advice.
+
+### 5.28 `GET /api/agent/tools/notifications`
+
+Unified in-app notification list (read-only), scope: `health:read`. Reuses the web notification-center read path (`db.list_notifications`), ordered by id descending with pagination. **Read-only**: marking read/dismissed remains web-only; this tool never writes notification state (implements P3 decision D5).
+
+Parameters:
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `status` | string | empty (all) | Display-state filter: `unread` / `read` / `dismissed`; invalid values return `400` |
+| `source_type` | string | empty (all) | Event-source filter: `dividend` / `tpsl` / `auto_invest` / `job` / `nav_update` / `data_health`; invalid values return `400` |
+| `limit` | int | 50 | Page size (1–200) |
+| `offset` | int | 0 | Offset |
+
+`data` fields: `count`, `total`, `pagination{limit,offset,total,has_more}`, `notifications[]`. Each notification carries `id`, `source_type`, `source_id`, `title_code`, `title_params` (parsed into an object), `status`, `created_at`, `read_at`, etc. Titles are structured codes (`title_code` + `title_params`) rendered client-side per language — the same i18n codes as the web notification center.
+
+> `status` is a UI display state (unread/read/dismissed), not a business processing state; for dividend/take-profit/stop-loss business states use `list_alerts` (pending/confirmed/ignored).
+
 ### MCP adapter (optional)
 
 A stdio MCP bridge is bundled to expose the tools above to Claude Desktop, Cursor, and other MCP clients. It is only an HTTP client carrying an Agent token: it does not touch the database, and authentication, scopes, and rate limiting are identical to the HTTP entry point.
@@ -1316,12 +1354,12 @@ Claude Desktop example (`claude_desktop_config.json`):
 }
 ```
 
-Exposed MCP tools: `get_portfolio_summary`, `get_data_status`, `list_positions`, `get_fund_detail`, `get_portfolio_health`, `get_returns`, `compare_funds`, `list_transactions`, `get_transaction`, `list_watchlist`, `list_alerts`, `list_auto_invest_plans`, `get_portfolio_curve`, `get_benchmark_comparison`, `get_risk_report`, `get_industry_exposure`, `get_index_valuation`, `search_funds`, `screen_funds`, `run_dca_backtest`, `get_agent_capabilities`, `add_watchlist_item`, `update_watchlist_item`, `remove_watchlist_item`, `start_data_refresh`, `get_job_status`, `create_operation_proposal`, `list_operation_proposals`, `get_operation_proposal`, `cancel_operation_proposal`, `record_transaction`.
+Exposed MCP tools: `get_portfolio_summary`, `get_data_status`, `list_positions`, `get_fund_detail`, `get_fund_insights`, `get_portfolio_health`, `get_returns`, `compare_funds`, `list_transactions`, `get_transaction`, `list_watchlist`, `list_alerts`, `list_notifications`, `list_auto_invest_plans`, `get_portfolio_curve`, `get_benchmark_comparison`, `get_risk_report`, `get_industry_exposure`, `get_index_valuation`, `search_funds`, `screen_funds`, `run_dca_backtest`, `get_agent_capabilities`, `add_watchlist_item`, `update_watchlist_item`, `remove_watchlist_item`, `start_data_refresh`, `get_job_status`, `create_operation_proposal`, `list_operation_proposals`, `get_operation_proposal`, `cancel_operation_proposal`, `record_transaction`.
 Write tools and the task-based backtest (`run_dca_backtest`) require an `idempotency_key` argument, mapped to the HTTP `Idempotency-Key` header. The MCP client only passes parameters; server-side auth, scope, and the write switch remain authoritative.
 
 Every MCP tool carries `ToolAnnotations` (`readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint`) so MCP clients can distinguish read queries from writes in their UI:
 
-- **Read-only tools** (27: `get_portfolio_summary`, `get_data_status`, `list_positions`, `get_fund_detail`, `get_portfolio_health`, `get_returns`, `compare_funds`, `list_transactions`, `get_transaction`, `list_watchlist`, `get_job_status`, `precheck_*`, `list_operation_proposals`, `get_operation_proposal`, `list_alerts`, `list_auto_invest_plans`, `get_portfolio_curve`, `get_benchmark_comparison`, `get_risk_report`, `get_industry_exposure`, `get_index_valuation`, `search_funds`, `screen_funds`, `run_dca_backtest`, `get_agent_capabilities`) set `readOnlyHint=True`.
+- **Read-only tools** (29: `get_portfolio_summary`, `get_data_status`, `list_positions`, `get_fund_detail`, `get_fund_insights`, `get_portfolio_health`, `get_returns`, `compare_funds`, `list_transactions`, `get_transaction`, `list_watchlist`, `get_job_status`, `precheck_*`, `list_operation_proposals`, `get_operation_proposal`, `list_alerts`, `list_notifications`, `list_auto_invest_plans`, `get_portfolio_curve`, `get_benchmark_comparison`, `get_risk_report`, `get_industry_exposure`, `get_index_valuation`, `search_funds`, `screen_funds`, `run_dca_backtest`, `get_agent_capabilities`) set `readOnlyHint=True`.
 - **Additive writes** (`add_watchlist_item`, `start_data_refresh`, `create_operation_proposal`, `record_transaction`) set `destructiveHint=False` + `idempotentHint=True`: they only append and are safe to retry with an idempotency key.
 - **Modify/delete/cancel writes** (`update_watchlist_item`, `remove_watchlist_item`, `cancel_operation_proposal`) set `destructiveHint=True` + `idempotentHint=True`.
 
@@ -1541,3 +1579,4 @@ Retry principles:
 | 2026-11-15 | `screen_funds` metric snapshots add four holder-structure fields: `institution_ratio`/`individual_ratio`/`internal_ratio` (percentages, latest reporting period) and `holder_report_date` (`YYYY-MM-DD`); missing values are `null` / empty string, never zero-filled (backward compatible; old clients may ignore them) |
 | 2026-11-19 | P3 Phase 1: each `advice` item in `portfolio-health` additively gains four explainable segments (`evidence`/`positions`/`simulation`/`risks`); `simulation` is a what-if hypothetical calculation (not an instruction), and `equity_to_bond` carries `side` to distinguish the equity/bond side; old fields, tool count and scopes unchanged, backward compatible |
 | 2026-11-27 | Added read-only tool `get_index_valuation` (`GET /api/agent/tools/valuation`, reusing `funds:read`, no new scope): broad-based index PE/PB percentiles and valuation temperature via `valuation.list_valuations()` cache reads (24h TTL), with no forced-refresh parameter; optional `code` filters a single index (unknown codes `404 not_found`), per-index degradation (`ok=false`/`stale`) never breaks the whole response; exposed over MCP with read-only annotations, total tools 33→34 |
+| 2026-11-29 | Added two read-only tools (34→36, no new scopes): ① `get_fund_insights` (`GET /api/agent/tools/funds/{code}/insights`, `funds:read`) — fund deep profile aggregating holdings / peer-ranking / manager-profile sections via the three web detail read paths (1h cache each), no forced refresh; per-section degradation (`degraded`), `ranking_limit` 1–1000 (default 120) truncates to the most recent ranking points with `total_points` for the full length; unknown funds `404 not_found`; rate limit 20/min. ② `list_notifications` (`GET /api/agent/tools/notifications`, `health:read`) — read-only unified in-app notification list (implements P3 decision D5), filterable by `status` (unread/read/dismissed) and the six whitelisted `source_type` values, paginated; marking read/dismissed remains web-only and this tool never writes notification state. Both exposed over MCP with read-only annotations |

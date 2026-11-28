@@ -17,7 +17,17 @@ from fastapi.testclient import TestClient
 
 from zfundpilot import agent_tokens, analysis, api, config, db, refresh_service
 from zfundpilot.fetch_fund import FeeRates, PurchaseTier, RedemptionTier
-from zfundpilot.models import DataStatus, Fund, NavPoint, Transaction
+from zfundpilot.models import (
+    DataStatus,
+    Fund,
+    FundHoldingsResult,
+    FundProfile,
+    FundRankingResult,
+    Holding,
+    NavPoint,
+    RankingPoint,
+    Transaction,
+)
 
 
 @pytest.fixture
@@ -1097,6 +1107,173 @@ class TestAgentTools:
         assert data["as_of"] == "2026-11-20"  # 只统计 ok 的指数
         assert data["indices"][1]["ok"] is False
         assert data["indices"][1]["message"] == "估值数据暂不可用"
+
+    def test_fund_insights_shape_and_ranking_truncation(
+            self, temp_db, monkeypatch):
+        monkeypatch.setattr(config, "AUTH_ENABLED", True)
+        db.upsert_fund(Fund(fund_code="005827", fund_name="测试基金",
+                            fund_type="混合型", sector="消费"))
+        client = TestClient(api.app)
+        headers = self._headers("funds:read")
+
+        holdings = FundHoldingsResult(
+            fund_code="005827", ok=True, message="成功", code="ok",
+            holdings=[Holding(stock_code="600519", stock_name="贵州茅台",
+                              weight=0.095, shares=12.0, market_value=20000.0,
+                              quarter="2026-Q3")],
+            stock_ratio=0.85, bond_ratio=0.0, cash_ratio=0.1,
+            other_ratio=0.05, quarter="2026-Q3")
+        base = datetime(2026, 1, 1)
+        points = [RankingPoint(date=(base + timedelta(days=i)).date().isoformat(),
+                               percentile=10.0 + i * 0.1)
+                  for i in range(150)]
+        ranking = FundRankingResult(fund_code="005827", ok=True,
+                                    message="成功", code="ok", points=points)
+        profile = FundProfile(fund_code="005827", ok=True, message="成功",
+                              code="ok", manager="张坤", scale=200.0,
+                              management_fee=0.015, risk_level="中风险")
+        monkeypatch.setattr(api.fetch_fund, "fetch_fund_holdings",
+                            lambda code: holdings)
+        monkeypatch.setattr(api.fetch_fund, "fetch_fund_ranking",
+                            lambda code: ranking)
+        monkeypatch.setattr(api.fetch_fund, "fetch_fund_profile",
+                            lambda code: profile)
+
+        resp = client.get("/api/agent/tools/funds/005827/insights",
+                          headers=headers)
+        assert resp.status_code == 200
+        assert resp.json()["tool"] == "get_fund_insights"
+        data = resp.json()["data"]
+        assert data["fund_code"] == "005827"
+        assert data["degraded"] is False
+        assert data["holdings"]["ok"] is True
+        assert data["holdings"]["holdings"][0]["stock_code"] == "600519"
+        assert data["holdings"]["stock_ratio"] == 0.85
+        assert data["profile"]["manager"] == "张坤"
+        # 排名默认截取最近 120 点，total_points 保留完整长度
+        assert data["ranking"]["total_points"] == 150
+        assert len(data["ranking"]["points"]) == 120
+        assert data["ranking"]["points"][-1]["date"] == points[-1].date
+        assert data["ranking"]["points"][0]["date"] == points[30].date
+
+        resp = client.get(
+            "/api/agent/tools/funds/005827/insights?ranking_limit=5",
+            headers=headers)
+        assert len(resp.json()["data"]["ranking"]["points"]) == 5
+        # Query 校验：越界 422
+        assert client.get(
+            "/api/agent/tools/funds/005827/insights?ranking_limit=0",
+            headers=headers).status_code == 422
+
+    def test_fund_insights_degraded_and_validation(self, temp_db, monkeypatch):
+        monkeypatch.setattr(config, "AUTH_ENABLED", True)
+        db.upsert_fund(Fund(fund_code="005827", fund_name="测试基金",
+                            fund_type="混合型", sector="消费"))
+        client = TestClient(api.app)
+        headers = self._headers("funds:read")
+
+        monkeypatch.setattr(
+            api.fetch_fund, "fetch_fund_holdings",
+            lambda code: FundHoldingsResult(
+                fund_code=code, ok=False, message="暂无持仓数据",
+                code="no_data"))
+        monkeypatch.setattr(
+            api.fetch_fund, "fetch_fund_ranking",
+            lambda code: FundRankingResult(fund_code=code, ok=True,
+                                           message="成功", code="ok"))
+        monkeypatch.setattr(
+            api.fetch_fund, "fetch_fund_profile",
+            lambda code: FundProfile(fund_code=code, ok=True,
+                                     message="成功", code="ok"))
+
+        data = client.get("/api/agent/tools/funds/005827/insights",
+                          headers=headers).json()["data"]
+        assert data["degraded"] is True  # 单区失败不拖垮整体
+        assert data["holdings"]["ok"] is False
+        assert data["holdings"]["message"] == "暂无持仓数据"
+        assert data["ranking"]["ok"] is True
+        assert data["profile"]["ok"] is True
+
+        assert client.get(
+            "/api/agent/tools/funds/abc/insights",
+            headers=headers).status_code == 400
+        assert client.get(
+            "/api/agent/tools/funds/999999/insights",
+            headers=headers).status_code == 404
+        assert client.get(
+            "/api/agent/tools/funds/005827/insights",
+            headers=self._headers("portfolio:read")).status_code == 403
+
+    def test_list_notifications_filters_and_readonly(self, temp_db, monkeypatch):
+        monkeypatch.setattr(config, "AUTH_ENABLED", True)
+        client = TestClient(api.app)
+        headers = self._headers("health:read")
+
+        assert db.add_notification(
+            source_type="dividend", source_id="1", dedupe_key="n-div",
+            title_code="dividend_detected",
+            title_params={"fund_code": "005827"})
+        assert db.add_notification(
+            source_type="job", source_id="j1", dedupe_key="n-job",
+            title_code="job_failed")
+        assert db.add_notification(
+            source_type="data_health", source_id="d1", dedupe_key="n-health",
+            title_code="data_health_degraded")
+        job_id = next(r["id"] for r in db.list_notifications()
+                      if r["source_type"] == "job")
+        db.mark_notifications_read([job_id])
+
+        resp = client.get("/api/agent/tools/notifications", headers=headers)
+        assert resp.status_code == 200
+        assert resp.json()["tool"] == "list_notifications"
+        data = resp.json()["data"]
+        assert data["total"] == 3
+        assert data["count"] == 3
+        assert data["pagination"]["has_more"] is False
+        # id 倒序 + title_params 解析为 dict
+        ids = [n["id"] for n in data["notifications"]]
+        assert ids == sorted(ids, reverse=True)
+        div = next(n for n in data["notifications"]
+                   if n["source_type"] == "dividend")
+        assert div["title_params"] == {"fund_code": "005827"}
+
+        # status / source_type 过滤
+        data = client.get("/api/agent/tools/notifications?status=unread",
+                          headers=headers).json()["data"]
+        assert data["total"] == 2
+        data = client.get(
+            "/api/agent/tools/notifications?source_type=dividend",
+            headers=headers).json()["data"]
+        assert data["total"] == 1
+        # 分页
+        data = client.get(
+            "/api/agent/tools/notifications?limit=1&offset=0",
+            headers=headers).json()["data"]
+        assert data["count"] == 1
+        assert data["pagination"]["has_more"] is True
+
+        # 非法枚举 400；错误 scope 403
+        assert client.get("/api/agent/tools/notifications?status=pending",
+                          headers=headers).status_code == 400
+        assert client.get("/api/agent/tools/notifications?source_type=bogus",
+                          headers=headers).status_code == 400
+        assert client.get(
+            "/api/agent/tools/notifications",
+            headers=self._headers("funds:read")).status_code == 403
+
+        # 只读：调用前后 unread 数量不变（不偷偷标记已读）
+        assert db.count_notifications(status="unread") == 2
+
+        # 能力发现：health:read 可见，funds:read 不可见
+        names = {t["name"] for t in client.get(
+            "/api/agent/tools/capabilities", headers=headers
+        ).json()["data"]["tools"]}
+        assert "list_notifications" in names
+        funds_names = {t["name"] for t in client.get(
+            "/api/agent/tools/capabilities",
+            headers=self._headers("funds:read")).json()["data"]["tools"]}
+        assert "list_notifications" not in funds_names
+        assert "get_fund_insights" in funds_names
 
     def test_capabilities_includes_batch2_tools(self, temp_db, monkeypatch):
         monkeypatch.setattr(config, "AUTH_ENABLED", True)

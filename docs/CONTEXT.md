@@ -580,6 +580,8 @@ cd frontend && npx tsc --noEmit   # 前端类型检查
 
 ### [Unreleased]
 
+- feat: 新增只读 Agent/MCP 工具 `get_fund_insights`（`GET /api/agent/tools/funds/{code}/insights`，复用 `funds:read`）与 `list_notifications`（`GET /api/agent/tools/notifications`，复用 `health:read`，P3 决策 D5 落地），工具总数 34→36（只读 27→29）。前者聚合网页基金详情三条读路径（持仓/排名/档案，各自 1h 缓存），分区独立降级、ranking_limit 限幅、无强制刷新、限流 20/min；后者只读通知列表（status/source_type 白名单过滤+分页），标记已读/忽略仍仅限网页。HTTP +3、MCP +2、契约 34→36，全量 1856、ruff 干净（前端零改动）；AGENT_API 中英 + README 中英同步。无依赖变更
+
 - chore: Dockerfile apt 层换阿里云 Debian 源（`debian.sources` deb822 sed 替换）——npm/pip 有镜像唯独 apt 走 deb.debian.org，国内冷重建实测 1002 秒；换源后秒级。仅构建加速，运行时无变化；CHANGELOG/DEPLOY 同步
 
 ### [0.29.0] - 2026-11-29

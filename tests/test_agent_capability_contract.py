@@ -38,7 +38,7 @@ def _get_tools(client: TestClient) -> dict[str, dict]:
 class TestCapabilityContract:
     def test_every_tool_carries_contract_fields(self, client):
         tools = _get_tools(client)
-        assert len(tools) == 34
+        assert len(tools) == 36
         for name, tool in tools.items():
             assert "side_effect" in tool, name
             assert "idempotent" in tool, name
@@ -55,6 +55,8 @@ class TestCapabilityContract:
         assert tools["get_portfolio_summary"]["side_effect"] == "read"
         assert tools["run_dca_backtest"]["side_effect"] == "read"
         assert tools["get_index_valuation"]["side_effect"] == "read"
+        assert tools["get_fund_insights"]["side_effect"] == "read"
+        assert tools["list_notifications"]["side_effect"] == "read"
         # precheck 虽是 POST 但只读、不写账本不建提案
         assert tools["precheck_transactions"]["side_effect"] == "read"
         # additive 写：只追加不覆盖
@@ -85,6 +87,13 @@ class TestCapabilityContract:
         assert tools["get_index_valuation"]["limits"] == {}
         # 指数估值未知代码走 not_found
         assert "not_found" in tools["get_index_valuation"]["error_codes"]
+        # 基金深度档案：ranking_limit 限幅 + 未知基金 not_found
+        assert tools["get_fund_insights"]["limits"][
+            "ranking_limit"] == "1-1000 (default 120)"
+        assert "not_found" in tools["get_fund_insights"]["error_codes"]
+        # 通知列表只读分页，与其余列表工具同档
+        assert tools["list_notifications"]["limits"][
+            "limit"] == "1-200 (default 50)"
 
     def test_error_codes_include_write_specific(self, client):
         tools = _get_tools(client)

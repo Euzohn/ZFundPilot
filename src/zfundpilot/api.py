@@ -1005,6 +1005,8 @@ _AGENT_ROUTE_RATE_MAX: dict[str, int] = {
     "/api/agent/tools/backtest/dca": 20,
     "/api/agent/tools/benchmark": 20,
     "/api/agent/tools/industry-exposure": 20,
+    # 基金深度档案聚合三路外部抓取（各自 1h 缓存），与行业敞口同档限额。
+    "/api/agent/tools/funds/{code}/insights": 20,
     # 写端点独立计数，避免与同路径的 GET 读取共用额度。
     "POST /api/agent/tools/watchlist": 30,
     "PATCH /api/agent/tools/watchlist/{code}": 30,
@@ -1715,6 +1717,59 @@ def agent_get_fund_detail(
              "accumulated_nav": row["accumulated_nav"]}
             for row in recent
         ],
+    })
+
+
+@app.get("/api/agent/tools/funds/{code}/insights", tags=["agent"],
+         summary="基金深度档案（只读）",
+         responses={**_AGENT_ERROR_RESPONSES,
+                    400: {"description": "基金代码必须为 6 位数字"},
+                    404: {"description": "基金不存在"}},
+         dependencies=[Security(_agent_bearer_scheme)])
+def agent_get_fund_insights(
+    code: str,
+    ctx: Annotated[
+        agent_tokens.AgentTokenContext,
+        Depends(require_agent_scope(agent_tokens.SCOPE_FUNDS_READ)),
+    ],
+    ranking_limit: int = Query(120, ge=1, le=1000),
+) -> dict[str, Any]:
+    """基金深度档案：重仓股与资产配置、同类排名走势、经理/规模/费率（只读）。
+
+    复用网页基金详情的三条读路径（``fetch_fund.fetch_fund_holdings /
+    fetch_fund_ranking / fetch_fund_profile``，各自 1h TTL 缓存），
+    不提供强制刷新参数。三个分区各自携带 ``ok/message/code``，单区失败
+    只降级该区（顶层 ``degraded=true``），不抛 500、不影响其他分区。
+    排名百分位越低越好；``ranking_limit`` 只截取最近 N 个点，
+    ``total_points`` 给出完整长度。持仓 ``shares`` 单位万股、
+    ``market_value`` 单位万元；季报口径存在滞后。
+    """
+    del ctx
+    if not re.fullmatch(r"\d{6}", code):
+        raise HTTPException(status_code=400, detail="基金代码必须为 6 位数字")
+    if not db.get_fund(code):
+        raise HTTPException(status_code=404, detail=f"未找到基金 {code}")
+
+    holdings = fetch_fund.fetch_fund_holdings(code)
+    ranking = fetch_fund.fetch_fund_ranking(code)
+    profile = fetch_fund.fetch_fund_profile(code)
+
+    ranking_data = ranking.to_dict()
+    points = ranking_data.get("points") or []
+    ranking_data["total_points"] = len(points)
+    ranking_data["points"] = points[-ranking_limit:]
+
+    return _agent_tool_response("get_fund_insights", {
+        "fund_code": code,
+        "holdings": holdings.to_dict(),
+        "ranking": ranking_data,
+        "profile": profile.to_dict(),
+        "degraded": not (holdings.ok and ranking.ok and profile.ok),
+        "note": (
+            "持仓/排名/档案来自外部抓取（各自 1h 缓存），季报口径有滞后；"
+            "持仓 shares 单位万股、market_value 单位万元；"
+            "排名百分位越低越好。仅供参考，非投资建议。"
+        ),
     })
 
 
@@ -2715,6 +2770,49 @@ def agent_list_alerts(
     })
 
 
+@app.get("/api/agent/tools/notifications", tags=["agent"],
+         summary="站内通知列表（只读）", responses=_AGENT_ERROR_RESPONSES,
+         dependencies=[Security(_agent_bearer_scheme)])
+def agent_list_notifications(
+    ctx: Annotated[
+        agent_tokens.AgentTokenContext,
+        Depends(require_agent_scope(agent_tokens.SCOPE_HEALTH_READ)),
+    ],
+    status: str | None = None,
+    source_type: str | None = None,
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+) -> dict[str, Any]:
+    """统一站内通知列表（只读，P3 决策 D5 落地）。
+
+    复用网页通知中心读路径（``db.list_notifications``），按 id 倒序分页。
+    ``status`` 是展示态（unread/read/dismissed），不是业务处理状态；
+    标记已读/忽略仍仅限网页操作，本工具不写任何通知状态。
+    标题为 ``title_code`` + ``title_params`` 结构化码，由调用方按语言渲染。
+    """
+    del ctx
+    if status is not None and status not in _NOTIFICATION_STATUSES:
+        raise HTTPException(
+            status_code=400,
+            detail="status 仅支持 unread / read / dismissed")
+    if (source_type is not None
+            and source_type not in notification_service.SOURCE_TYPES):
+        raise HTTPException(
+            status_code=400,
+            detail="source_type 仅支持 "
+                   + " / ".join(notification_service.SOURCE_TYPES))
+    rows = db.list_notifications(status=status, source_type=source_type,
+                                 limit=limit, offset=offset)
+    total = db.count_notifications(status=status, source_type=source_type)
+    items = [_notification_to_dict(r) for r in rows]
+    return _agent_tool_response("list_notifications", {
+        "count": len(items),
+        "total": total,
+        "pagination": _agent_pagination(limit, offset, total, len(items)),
+        "notifications": items,
+    })
+
+
 @app.get("/api/agent/tools/auto-invest-plans", tags=["agent"],
          summary="定投计划列表（只读）", responses=_AGENT_ERROR_RESPONSES,
          dependencies=[Security(_agent_bearer_scheme)])
@@ -3303,6 +3401,9 @@ _AGENT_TOOL_REGISTRY: tuple[dict[str, Any], ...] = (
     {"name": "get_fund_detail", "method": "GET",
      "path": "/api/agent/tools/funds/{code}",
      "scope": agent_tokens.SCOPE_FUNDS_READ},
+    {"name": "get_fund_insights", "method": "GET",
+     "path": "/api/agent/tools/funds/{code}/insights",
+     "scope": agent_tokens.SCOPE_FUNDS_READ},
     {"name": "list_transactions", "method": "GET",
      "path": "/api/agent/tools/transactions",
      "scope": agent_tokens.SCOPE_TRANSACTIONS_READ},
@@ -3315,6 +3416,9 @@ _AGENT_TOOL_REGISTRY: tuple[dict[str, Any], ...] = (
     {"name": "list_alerts", "method": "GET",
      "path": "/api/agent/tools/alerts",
      "scope": agent_tokens.SCOPE_ALERTS_READ},
+    {"name": "list_notifications", "method": "GET",
+     "path": "/api/agent/tools/notifications",
+     "scope": agent_tokens.SCOPE_HEALTH_READ},
     {"name": "list_auto_invest_plans", "method": "GET",
      "path": "/api/agent/tools/auto-invest-plans",
      "scope": agent_tokens.SCOPE_PLANS_READ},
@@ -3441,6 +3545,9 @@ _AGENT_TOOL_CONTRACT: dict[str, dict[str, Any]] = {
     "get_fund_detail": {"side_effect": "read", "idempotent": True,
                         "limits": {"nav_limit": "1-250 (default 30)"},
                         "error_codes": _COMMON_READ_ERROR_CODES + ("not_found",)},
+    "get_fund_insights": {"side_effect": "read", "idempotent": True,
+                          "limits": {"ranking_limit": "1-1000 (default 120)"},
+                          "error_codes": _COMMON_READ_ERROR_CODES + ("not_found",)},
     "list_transactions": {"side_effect": "read", "idempotent": True,
                           "limits": {"limit": "1-200 (default 50)", "offset": ">=0"},
                           "error_codes": _COMMON_READ_ERROR_CODES},
@@ -3454,6 +3561,9 @@ _AGENT_TOOL_CONTRACT: dict[str, dict[str, Any]] = {
     "list_alerts": {"side_effect": "read", "idempotent": True,
                     "limits": {"limit": "1-200 (default 50)"},
                     "error_codes": _COMMON_READ_ERROR_CODES},
+    "list_notifications": {"side_effect": "read", "idempotent": True,
+                           "limits": {"limit": "1-200 (default 50)"},
+                           "error_codes": _COMMON_READ_ERROR_CODES},
     "list_auto_invest_plans": {"side_effect": "read", "idempotent": True,
                                "limits": {"limit": "1-200 (default 50)"},
                                "error_codes": _COMMON_READ_ERROR_CODES},
@@ -6034,7 +6144,8 @@ def update_alert(alert_id: int, request: Request, body: AlertUpdateBody) -> dict
 
 # ---------------------------------------------------------------------------
 # 统一站内提醒中心（P3 Phase 2）
-# 网页登录鉴权；首期不进 Agent scope。read/dismiss 是 UI 展示态，不写审计（D8）。
+# 网页登录鉴权；只读列表经 Agent `list_notifications`（health:read）暴露（D5），
+# 标记已读/忽略仍仅限网页。read/dismiss 是 UI 展示态，不写审计（D8）。
 # ---------------------------------------------------------------------------
 _NOTIFICATION_STATUSES = ("unread", "read", "dismissed")
 

@@ -40,6 +40,9 @@ MAX_TIMEOUT = 120.0
 _NAV_STATUSES = frozenset({"confirmed", "pending_t1", "missing"})
 _ALERT_TYPES = frozenset({"dividend", "take_profit", "stop_loss", "tp_sl"})
 _ALERT_STATUSES = frozenset({"pending", "confirmed", "ignored"})
+_NOTIFICATION_STATUSES = frozenset({"unread", "read", "dismissed"})
+_NOTIFICATION_SOURCE_TYPES = frozenset(
+    {"dividend", "tpsl", "auto_invest", "job", "nav_update", "data_health"})
 _BENCHMARK_CODES = frozenset(
     {**config.BENCHMARK_INDICES, **config.MACRO_INDICES})
 
@@ -261,6 +264,31 @@ async def get_fund_detail(
     if not re.fullmatch(r"\d{6}", code or ""):
         raise ToolError("Fund code must be exactly 6 digits.")
     return await _request(f"/api/agent/tools/funds/{code}", {"nav_limit": nav_limit})
+
+
+@mcp.tool(annotations=_ANNOT_READ_ONLY)
+async def get_fund_insights(
+    code: str,
+    ranking_limit: Annotated[int, Field(ge=1, le=1000)] = 120,
+) -> dict[str, Any]:
+    """Read a fund's deep profile: top holdings, peer-ranking trend, manager/scale/fees.
+
+    Reuses the web fund-detail read paths (1h cache each); never forces an
+    upstream refresh. Each section (holdings/ranking/profile) carries its own
+    ok/message/code; a failed section degrades alone (degraded=true) without
+    affecting the others. Ranking percentile: lower is better; points are the
+    most recent ranking_limit entries and total_points gives the full length.
+    Holdings shares are in 10k shares, market_value in 10k CNY; quarterly
+    report data lags. For reference only, not investment advice.
+
+    Args:
+        code: Six-digit fund code, e.g. "005827".
+        ranking_limit: Number of recent ranking points (1-1000).
+    """
+    if not re.fullmatch(r"\d{6}", code or ""):
+        raise ToolError("Fund code must be exactly 6 digits.")
+    return await _request(f"/api/agent/tools/funds/{code}/insights",
+                          {"ranking_limit": ranking_limit})
 
 
 @mcp.tool(annotations=_ANNOT_READ_ONLY)
@@ -956,6 +984,40 @@ async def list_alerts(
             raise ToolError("status must be pending, confirmed, or ignored.")
         params["status"] = status
     return await _request("/api/agent/tools/alerts", params)
+
+
+@mcp.tool(annotations=_ANNOT_READ_ONLY)
+async def list_notifications(
+    status: str | None = None,
+    source_type: str | None = None,
+    limit: Annotated[int, Field(ge=1, le=200)] = 50,
+    offset: Annotated[int, Field(ge=0)] = 0,
+) -> dict[str, Any]:
+    """List unified in-app notifications (read-only).
+
+    status is a display state (unread/read/dismissed), not a business state.
+    Marking read/dismissed stays web-only; this tool never changes notification
+    state. Titles are structured title_code + title_params for client-side
+    rendering.
+
+    Args:
+        status: Optional unread/read/dismissed.
+        source_type: Optional dividend/tpsl/auto_invest/job/nav_update/data_health.
+        limit: Page size (1-200).
+        offset: Page offset.
+    """
+    params: dict[str, Any] = {"limit": limit, "offset": offset}
+    if status:
+        if status not in _NOTIFICATION_STATUSES:
+            raise ToolError("status must be unread, read, or dismissed.")
+        params["status"] = status
+    if source_type:
+        if source_type not in _NOTIFICATION_SOURCE_TYPES:
+            raise ToolError(
+                "source_type must be dividend, tpsl, auto_invest, job, "
+                "nav_update, or data_health.")
+        params["source_type"] = source_type
+    return await _request("/api/agent/tools/notifications", params)
 
 
 @mcp.tool(annotations=_ANNOT_READ_ONLY)

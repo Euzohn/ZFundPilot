@@ -581,6 +581,8 @@ cd frontend && npx tsc --noEmit   # 前端类型检查
 
 ### [Unreleased]
 
+- style: 页面标题栏（`PageHeader`，图标 + 名称）改为吸顶——移动端固定在 `h-14` 顶栏下方（`top-14`）、桌面固定视口顶部（`md:top-0`），负外边距抵消 Layout 内容区 padding 实现满宽背景，`bg-background/95 + backdrop-blur` 避免内容透出；基金详情页自定义头部（返回 + 基金名 + 标签）同步吸顶，内部 `PageHeader` 传 `sticky={false}`。新增 `PageHeader.test.tsx` 2 例，前端全量 285，tsc 干净；无依赖变更
+
 - feat: 定投计划新增**计划级手续费策略** `fee_mode`（`auto` 按公开申购费率 / `free` 免手续费·定投卡券）——网页定投弹窗可选、计划卡片显示免手续费徽标；Agent `create_plan`/`update_plan` 支持 `fee_mode`，`list_auto_invest_plans` 返回该字段并纳入计划 `row_digest`（旧待审计划提案上线后一次性 `409 target_changed`）。`free` 计划执行（调度器/网页/`execute_plan`）`fee=0` 且不抓费率；`execute_plan` 显式 `fee`（含 0）与 `free` 计划均给流水打 `fee_locked=1`，`backfill_transaction_navs`/`recalculate_t1_transactions` 跳过锁定手续费，修复免收 0 被晚间净值回填改回公开费率的问题。新增列 `transactions.fee_locked`/`auto_invest_plans.fee_mode` 走独立 ALTER 并排在表重建迁移之后。新增后端 19 例、前端 3 例，全量 1875/283，ruff/tsc 干净；DATABASE/AGENT_API 中英/CONTEXT/README 中英同步。无依赖变更
 
 - feat: 新增只读 Agent/MCP 工具 `get_fund_insights`（`GET /api/agent/tools/funds/{code}/insights`，复用 `funds:read`）与 `list_notifications`（`GET /api/agent/tools/notifications`，复用 `health:read`，P3 决策 D5 落地），工具总数 34→36（只读 27→29）。前者聚合网页基金详情三条读路径（持仓/排名/档案，各自 1h 缓存），分区独立降级、ranking_limit 限幅、无强制刷新、限流 20/min；后者只读通知列表（status/source_type 白名单过滤+分页），标记已读/忽略仍仅限网页。HTTP +3、MCP +2、契约 34→36，全量 1856、ruff 干净（前端零改动）；AGENT_API 中英 + README 中英同步。无依赖变更

@@ -16,4 +16,12 @@ describe("PageHeader", () => {
     const { container } = render(<PageHeader title="组合总览" sticky={false} />)
     expect((container.firstElementChild as HTMLElement).className).not.toContain("sticky")
   })
+
+  it("subheader 与标题一起渲染在吸顶容器内", () => {
+    const { getByText, container } = render(
+      <PageHeader title="持仓明细" subheader={<span>二级导航</span>} />,
+    )
+    expect(getByText("二级导航")).toBeInTheDocument()
+    expect(container.firstElementChild?.textContent).toContain("二级导航")
+  })
 })

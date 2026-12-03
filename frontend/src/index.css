@@ -410,6 +410,45 @@ html, body {
   }
 }
 
+/* ── 吸顶标题栏下方的二级吸顶栏（筛选工具栏等） ── */
+.sticky-below-header {
+  position: sticky;
+  top: calc(3.5rem + var(--page-header-height, 0px));
+  z-index: 20;
+  background-color: hsl(var(--card) / 0.96);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+}
+
+@media (min-width: 768px) {
+  .sticky-below-header {
+    top: var(--page-header-height, 0px);
+  }
+}
+
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .sticky-below-header {
+    background-color: hsl(var(--card));
+  }
+}
+
+/* ── 长表格：容器内滚动 + 表头吸附 ── */
+.table-sticky-scroll {
+  max-height: min(65vh, 44rem);
+  overscroll-behavior: contain;
+}
+
+.table-sticky-scroll thead th {
+  position: sticky;
+  top: 0;
+  background-color: hsl(var(--card));
+  box-shadow: inset 0 -1px 0 hsl(var(--border));
+}
+
+.table-sticky-scroll thead th:not(.sticky) {
+  z-index: 10;
+}
+
 /* ── 背景噪点叠加层 ── */
 .grain-overlay {
   position: fixed;

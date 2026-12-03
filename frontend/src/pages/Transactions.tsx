@@ -16,6 +16,7 @@ import FeeBreakdownCard from "@/components/FeeBreakdownCard"
 import { money, localDateStr } from "@/lib/format"
 import PageHeader from "@/components/PageHeader"
 import LoadingState from "@/components/LoadingState"
+import { TransactionListSkeleton } from "@/components/PageSkeletons"
 import EmptyState from "@/components/EmptyState"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
@@ -140,39 +141,44 @@ export default function Transactions() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t.transactions.title} icon={<ArrowLeftRight className="h-5 w-5" />} />
-      <DividendCheckDialog
-        open={dividendDialogOpen}
-        onOpenChange={(open) => {
-          setDividendDialogOpen(open)
-          // 关闭时刷新红点：弹窗内忽略/删除/记为分红都会影响 pending 数
-          if (!open) refreshDividendCount()
-        }}
-      />
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-5 sm:inline-flex sm:w-auto">
-          <TabsTrigger value="form" className="gap-1.5">
-            <span className="relative">
-              <Plus className="h-4 w-4" />
-              {dividendAlertCount > 0 && (
-                <span className="absolute -top-1 -right-1.5 h-2 w-2 rounded-full bg-red-500 ring-1 ring-background" />
-              )}
-            </span>
-            <span className="hidden sm:inline">{t.transactions.singleEntry}</span><span className="sm:hidden">{t.transactions.singleEntryShort}</span>
-          </TabsTrigger>
-          <TabsTrigger value="list" className="gap-1.5">
-            <Receipt className="h-4 w-4" /> <span className="hidden sm:inline">{t.transactions.transactionFlow}</span><span className="sm:hidden">{t.transactions.flowShort}</span>
-          </TabsTrigger>
-          <TabsTrigger value="csv" className="gap-1.5">
-            <ArrowUpDown className="h-4 w-4" /> <span className="hidden sm:inline">{t.transactions.csvImportExport}</span><span className="sm:hidden">CSV</span>
-          </TabsTrigger>
-          <TabsTrigger value="auto-invest" className="gap-1.5">
-            <Repeat className="h-4 w-4" /> <span className="hidden sm:inline">{t.transactions.autoInvestPlans}</span><span className="sm:hidden">{t.transactions.autoInvestShort}</span>
-          </TabsTrigger>
-          <TabsTrigger value="screenshot" className="gap-1.5">
-            <Camera className="h-4 w-4" /> <span className="hidden sm:inline">{t.transactions.screenshotImport}</span><span className="sm:hidden">{t.transactions.screenshotImportShort}</span>
-          </TabsTrigger>
-        </TabsList>
+        <PageHeader
+          title={t.transactions.title}
+          icon={<ArrowLeftRight className="h-5 w-5" />}
+          subheader={
+            <TabsList className="grid w-full grid-cols-5 sm:inline-flex sm:w-auto">
+              <TabsTrigger value="form" className="gap-1.5">
+                <span className="relative">
+                  <Plus className="h-4 w-4" />
+                  {dividendAlertCount > 0 && (
+                    <span className="absolute -top-1 -right-1.5 h-2 w-2 rounded-full bg-red-500 ring-1 ring-background" />
+                  )}
+                </span>
+                <span className="hidden sm:inline">{t.transactions.singleEntry}</span><span className="sm:hidden">{t.transactions.singleEntryShort}</span>
+              </TabsTrigger>
+              <TabsTrigger value="list" className="gap-1.5">
+                <Receipt className="h-4 w-4" /> <span className="hidden sm:inline">{t.transactions.transactionFlow}</span><span className="sm:hidden">{t.transactions.flowShort}</span>
+              </TabsTrigger>
+              <TabsTrigger value="csv" className="gap-1.5">
+                <ArrowUpDown className="h-4 w-4" /> <span className="hidden sm:inline">{t.transactions.csvImportExport}</span><span className="sm:hidden">CSV</span>
+              </TabsTrigger>
+              <TabsTrigger value="auto-invest" className="gap-1.5">
+                <Repeat className="h-4 w-4" /> <span className="hidden sm:inline">{t.transactions.autoInvestPlans}</span><span className="sm:hidden">{t.transactions.autoInvestShort}</span>
+              </TabsTrigger>
+              <TabsTrigger value="screenshot" className="gap-1.5">
+                <Camera className="h-4 w-4" /> <span className="hidden sm:inline">{t.transactions.screenshotImport}</span><span className="sm:hidden">{t.transactions.screenshotImportShort}</span>
+              </TabsTrigger>
+            </TabsList>
+          }
+        />
+        <DividendCheckDialog
+          open={dividendDialogOpen}
+          onOpenChange={(open) => {
+            setDividendDialogOpen(open)
+            // 关闭时刷新红点：弹窗内忽略/删除/记为分红都会影响 pending 数
+            if (!open) refreshDividendCount()
+          }}
+        />
         <TabsContent value="form">
           <TransactionForm
             editingTx={editingTx}
@@ -1170,7 +1176,7 @@ function TransactionList({ onEdit, onViewFund }: { onEdit: (tx: Transaction) => 
   const SortHeader = makeSortHeader({ sortField, sortDir, toggleSort })
 
   if (error) return <ErrorState message={error} onRetry={reload} />
-  if (loading) return <LoadingState size="md" />
+  if (loading) return <TransactionListSkeleton label={t.common.loading} />
 
   const handleDelete = async (id: number) => {
     try {
@@ -1206,8 +1212,8 @@ function TransactionList({ onEdit, onViewFund }: { onEdit: (tx: Transaction) => 
       <CardContent>
         {/* 筛选工具栏 */}
         {txs && txs.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 mb-4">
-            <div className="relative">
+          <div className="sticky-below-header -mx-6 mb-4 flex flex-wrap items-center gap-2 px-6 py-2 max-md:flex-nowrap max-md:overflow-x-auto">
+            <div className="relative shrink-0">
               <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
               <Input
                 type="text"
@@ -1217,7 +1223,7 @@ function TransactionList({ onEdit, onViewFund }: { onEdit: (tx: Transaction) => 
                 className="h-8 w-40 pl-7 text-xs"
               />
             </div>
-            <Select value={actionFilter} onChange={(e) => setActionFilter(e.target.value)} className="h-8 text-xs w-28">
+            <Select value={actionFilter} onChange={(e) => setActionFilter(e.target.value)} className="h-8 w-28 shrink-0 text-xs">
               <option value="">{t.transactions.allActions}</option>
               <option value="buy">{t.transactions.buy}</option>
               <option value="sell">{t.transactions.sell}</option>
@@ -1225,13 +1231,13 @@ function TransactionList({ onEdit, onViewFund }: { onEdit: (tx: Transaction) => 
               <option value="reinvest">{t.transactions.reinvest}</option>
             </Select>
             {channelOptions.length > 0 && (
-              <Select value={channelFilter} onChange={(e) => setChannelFilter(e.target.value)} className="h-8 text-xs w-28">
+              <Select value={channelFilter} onChange={(e) => setChannelFilter(e.target.value)} className="h-8 w-28 shrink-0 text-xs">
                 <option value="">{t.transactions.allChannels}</option>
                 {channelOptions.map((c) => <option key={c} value={c}>{translateChannel(c) || c}</option>)}
                 {hasUnlabeledTx && <option value="__unlabeled__">{t.common.unlabeled}</option>}
               </Select>
             )}
-            <div className="flex items-center gap-1 ml-auto">
+            <div className="flex shrink-0 items-center gap-1 ml-auto">
               {([["month", t.transactions.thisMonth], ["30d", t.transactions.last30Days], ["year", t.transactions.thisYear], ["all", t.common.all], ["custom", t.transactions.custom]] as const).map(([key, label]) => (
                 <Button key={key} size="sm" variant={dateRange === key ? "default" : "outline"} className="h-8 text-xs px-2.5" onClick={() => setDateRange(key)}>
                   {label}
@@ -1239,7 +1245,7 @@ function TransactionList({ onEdit, onViewFund }: { onEdit: (tx: Transaction) => 
               ))}
             </div>
             {dateRange === "custom" && (
-              <div className="flex items-center gap-1.5 w-full sm:w-auto">
+              <div className="flex shrink-0 items-center gap-1.5">
                 <Input type="date" value={customStart} onChange={(e) => setCustomStart(e.target.value)} className="h-8 text-xs w-40" />
                 <span className="text-muted-foreground text-xs">{t.fundDetail.to}</span>
                 <Input type="date" value={customEnd} onChange={(e) => setCustomEnd(e.target.value)} className="h-8 text-xs w-40" />
@@ -1253,7 +1259,7 @@ function TransactionList({ onEdit, onViewFund }: { onEdit: (tx: Transaction) => 
         ) : filteredTxs && filteredTxs.length === 0 ? (
           <EmptyState title={t.transactions.noFilteredTransactions} />
         ) : (
-<Table>
+<Table containerClassName="table-sticky-scroll">
               <TableHeader>
                 <TableRow>
                   <SortHeader field="id" className="w-16">ID</SortHeader>

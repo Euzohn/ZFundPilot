@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { fireEvent, render, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { LanguageProvider } from "@/i18n/LanguageContext"
 import { CompareProvider } from "@/contexts/CompareContext"
@@ -62,6 +62,32 @@ describe("Layout", () => {
     fireEvent(window, new Event("zfund:notifications-changed"))
 
     await waitFor(() => expect(mocks.getNotificationCount).toHaveBeenCalledTimes(4))
+  })
+
+  it("移动抽屉锁定主滚动容器，Esc 关闭并还原焦点", async () => {
+    const { container } = render(
+      <MemoryRouter>
+        <LanguageProvider>
+          <CompareProvider>
+            <Layout />
+          </CompareProvider>
+        </LanguageProvider>
+      </MemoryRouter>,
+    )
+
+    const trigger = screen.getByRole("button", { name: "打开菜单" })
+    fireEvent.click(trigger)
+
+    const dialog = await screen.findByRole("dialog")
+    const main = container.querySelector("main") as HTMLElement
+    expect(main.style.overflow).toBe("hidden")
+    expect(screen.getByRole("button", { name: "关闭菜单" })).toHaveFocus()
+
+    fireEvent.keyDown(dialog, { key: "Escape" })
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    await waitFor(() => expect(trigger).toHaveFocus())
+    expect(main.style.overflow).toBe("")
   })
 
   it("路由切换后主滚动容器回到顶部，侧栏品牌不再占用 h1", async () => {

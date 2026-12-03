@@ -1397,31 +1397,35 @@ export default function Settings() {
 
   return (
     <div className="space-y-6">
-        <PageHeader title={t.settings.title} icon={<SettingsIcon className="h-5 w-5" />} />
-
       <Tabs value={activeTab} onValueChange={setTab}>
-        <TabsList className={cn("grid w-full sm:inline-flex sm:w-auto", authRequired ? "grid-cols-4" : "grid-cols-2")}>
-          {authRequired && (
-            <>
-              <TabsTrigger value="account" className="gap-1.5">
-                <ShieldCheck className="h-4 w-4" />
-                <span className="hidden sm:inline">{t.settings.accountSecurity}</span><span className="sm:hidden">{t.settings.account}</span>
+        <PageHeader
+          title={t.settings.title}
+          icon={<SettingsIcon className="h-5 w-5" />}
+          subheader={
+            <TabsList className={cn("grid w-full sm:inline-flex sm:w-auto", authRequired ? "grid-cols-4" : "grid-cols-2")}>
+              {authRequired && (
+                <>
+                  <TabsTrigger value="account" className="gap-1.5">
+                    <ShieldCheck className="h-4 w-4" />
+                    <span className="hidden sm:inline">{t.settings.accountSecurity}</span><span className="sm:hidden">{t.settings.account}</span>
+                  </TabsTrigger>
+                  <TabsTrigger value="agent" className="gap-1.5">
+                    <Cable className="h-4 w-4" />
+                    <span className="hidden sm:inline">{t.settings.agentAccess}</span><span className="sm:hidden">{t.settings.agent}</span>
+                  </TabsTrigger>
+                </>
+              )}
+              <TabsTrigger value="ai" className="gap-1.5">
+                <Bot className="h-4 w-4" />
+                <span className="hidden sm:inline">{t.settings.aiAdvisor}</span><span className="sm:hidden">{t.settings.ai}</span>
               </TabsTrigger>
-              <TabsTrigger value="agent" className="gap-1.5">
-                <Cable className="h-4 w-4" />
-                <span className="hidden sm:inline">{t.settings.agentAccess}</span><span className="sm:hidden">{t.settings.agent}</span>
+              <TabsTrigger value="prefs" className="gap-1.5">
+                <SlidersHorizontal className="h-4 w-4" />
+                <span className="hidden sm:inline">{t.settings.preferences}</span><span className="sm:hidden">{t.settings.prefs}</span>
               </TabsTrigger>
-            </>
-          )}
-          <TabsTrigger value="ai" className="gap-1.5">
-            <Bot className="h-4 w-4" />
-            <span className="hidden sm:inline">{t.settings.aiAdvisor}</span><span className="sm:hidden">{t.settings.ai}</span>
-          </TabsTrigger>
-          <TabsTrigger value="prefs" className="gap-1.5">
-            <SlidersHorizontal className="h-4 w-4" />
-            <span className="hidden sm:inline">{t.settings.preferences}</span><span className="sm:hidden">{t.settings.prefs}</span>
-          </TabsTrigger>
-        </TabsList>
+            </TabsList>
+          }
+        />
 
         {/* ── 账户与安全 ── */}
         {authRequired && (

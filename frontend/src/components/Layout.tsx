@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react"
 import { NavLink, Outlet, useLocation } from "react-router-dom"
+import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { api } from "@/api/client"
 import Logo from "./Logo"
 import {
@@ -179,10 +180,21 @@ export default function Layout() {
 
   useEffect(() => {
     if (!mobileOpen) return
-    const handler = (e: KeyboardEvent) => { if (e.key === "Escape") setMobileOpen(false) }
-    document.addEventListener("keydown", handler)
-    return () => document.removeEventListener("keydown", handler)
+    // Radix Dialog 负责焦点陷阱与焦点还原；这里额外锁定主滚动容器
+    const main = mainRef.current
+    if (!main) return
+    const prev = main.style.overflow
+    main.style.overflow = "hidden"
+    return () => { main.style.overflow = prev }
   }, [mobileOpen])
+
+  // 打开抽屉后若视口变为桌面宽度，抽屉会被 md:hidden 隐藏但焦点陷阱仍在，需主动关闭
+  useEffect(() => {
+    const mql = window.matchMedia("(min-width: 768px)")
+    const handler = (e: MediaQueryListEvent) => { if (e.matches) setMobileOpen(false) }
+    mql.addEventListener("change", handler)
+    return () => mql.removeEventListener("change", handler)
+  }, [])
 
   useEffect(() => {
     applyColorTheme(getColorTheme())
@@ -221,23 +233,54 @@ export default function Layout() {
       {/* 噪点叠加层 */}
       <div className="grain-overlay" aria-hidden="true" />
 
-      {/* Mobile top bar */}
-      <header className="page-header-glass fixed inset-x-0 top-0 z-30 flex h-14 items-center gap-3 px-4 md:hidden">
-        <button
-          onClick={() => setMobileOpen(true)}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98]"
-          aria-label={t.nav.openMenu}
-        >
-          <Menu className="h-5 w-5" />
-        </button>
-        <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10">
-            <Logo className="h-5 w-5" />
+      {/* Mobile top bar + drawer（Radix Dialog：焦点陷阱 / 滚动锁定 / 焦点还原） */}
+      <DialogPrimitive.Root open={mobileOpen} onOpenChange={setMobileOpen}>
+        <header className="page-header-glass fixed inset-x-0 top-0 z-30 flex h-14 items-center gap-3 px-4 md:hidden">
+          <DialogPrimitive.Trigger asChild>
+            <button
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98]"
+              aria-label={t.nav.openMenu}
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+          </DialogPrimitive.Trigger>
+          <div className="flex items-center gap-2">
+            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10">
+              <Logo className="h-5 w-5" />
+            </div>
+            <span className="text-base font-bold tracking-tight">ZFundPilot</span>
           </div>
-          <span className="text-base font-bold tracking-tight">ZFundPilot</span>
-        </div>
-        <NotificationBell className="ml-auto" popoverSide="bottom" popoverAlign="end" />
-      </header>
+          <NotificationBell className="ml-auto" popoverSide="bottom" popoverAlign="end" />
+        </header>
+
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm md:hidden data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+          <DialogPrimitive.Content
+            aria-describedby={undefined}
+            className="fixed inset-y-0 left-0 z-50 flex w-64 flex-col sidebar-glass text-card-foreground duration-300 md:hidden data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-left data-[state=closed]:slide-out-to-left"
+          >
+            <DialogPrimitive.Title className="sr-only">{t.nav.menu}</DialogPrimitive.Title>
+            <div className="flex items-center justify-between py-5 px-5">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
+                  <Logo className="h-6 w-6" />
+                </div>
+                <span className="text-base font-bold text-foreground tracking-tight whitespace-nowrap">ZFundPilot</span>
+              </div>
+              <DialogPrimitive.Close asChild>
+                <button
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98]"
+                  aria-label={t.nav.closeMenu}
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </DialogPrimitive.Close>
+            </div>
+
+            <NavLinks collapsed={false} onNavigate={() => setMobileOpen(false)} dividendCount={dividendCount} tpSlCount={tpSlCount} compareCount={compareCount} proposalCount={proposalCount} />
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
 
       {/* Desktop sidebar */}
       <aside
@@ -303,44 +346,6 @@ export default function Layout() {
             {collapsed ? <ChevronRight className="h-4 w-4" /> : <><ChevronLeft className="h-4 w-4" /> {t.nav.collapseSidebar}</>}
           </button>
         </div>
-      </aside>
-
-      {/* Mobile drawer backdrop */}
-      <div
-        className={cn(
-          "fixed inset-0 z-40 bg-black/50 transition-opacity duration-300 md:hidden",
-          mobileOpen ? "opacity-100" : "pointer-events-none opacity-0",
-        )}
-        onClick={() => setMobileOpen(false)}
-      />
-
-      {/* Mobile drawer sidebar */}
-      <aside
-        role="dialog"
-        aria-modal="true"
-        aria-label={t.nav.menu}
-        className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col sidebar-glass text-card-foreground transition-transform duration-300 md:hidden",
-          mobileOpen ? "translate-x-0" : "-translate-x-full",
-        )}
-      >
-        <div className="flex items-center justify-between py-5 px-5">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
-              <Logo className="h-6 w-6" />
-            </div>
-            <span className="text-base font-bold text-foreground tracking-tight whitespace-nowrap">ZFundPilot</span>
-          </div>
-          <button
-            onClick={() => setMobileOpen(false)}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98]"
-            aria-label={t.nav.closeMenu}
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        <NavLinks collapsed={false} onNavigate={() => setMobileOpen(false)} dividendCount={dividendCount} tpSlCount={tpSlCount} compareCount={compareCount} proposalCount={proposalCount} />
       </aside>
 
       {/* Main content */}

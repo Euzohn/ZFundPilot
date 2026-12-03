@@ -15,7 +15,7 @@ import { money, pct, signedMoney, pnlColor, localDateStr } from "@/lib/format"
 import { isMarketOpen } from "@/lib/market"
 import { translateFundType, translateSector, translateRiskLevel, RISK_LEVEL_DOT, riskLevelRank } from "@/lib/taxonomyLabels"
 import PageHeader from "@/components/PageHeader"
-import LoadingState from "@/components/LoadingState"
+import { PositionsSkeleton } from "@/components/PageSkeletons"
 import EmptyState from "@/components/EmptyState"
 import ErrorState from "@/components/ErrorState"
 import { cn } from "@/lib/utils"
@@ -351,22 +351,25 @@ export default function Positions() {
   return (
     <div className="space-y-6">
       {loading ? (
-        <LoadingState />
+        <PositionsSkeleton title={t.positions.title} icon={<Wallet className="h-5 w-5" />} label={t.common.loading} />
       ) : !positions ? (
         <ErrorState message={error ?? undefined} onRetry={reload} />
       ) : (
       <>
-      <PageHeader title={t.positions.title} icon={<Wallet className="h-5 w-5" />} />
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-2">
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <TabsList>
+        <PageHeader
+          title={t.positions.title}
+          icon={<Wallet className="h-5 w-5" />}
+          subheader={
+            <div className="flex items-center gap-3 overflow-x-auto pb-0.5 md:flex-wrap md:overflow-visible">
+              <TabsList className="shrink-0">
             <TabsTrigger value="list">{t.positions.listTab}</TabsTrigger>
             <TabsTrigger value="exposure">{t.positions.industryExposure}</TabsTrigger>
             <TabsTrigger value="closed">{t.positions.closedTab}</TabsTrigger>
           </TabsList>
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+          <div className="flex shrink-0 items-center gap-2">
             {activeTab === "list" && (
-              <div className="relative w-full sm:w-auto">
+              <div className="relative w-40 shrink-0 sm:w-auto">
                 <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
                   type="text"
@@ -378,13 +381,13 @@ export default function Positions() {
               </div>
             )}
             {(activeTab === "list" || activeTab === "closed") && (
-              <Select value={channelFilter} onChange={(e) => setChannelFilter(e.target.value)} className="h-8 flex-1 text-xs sm:flex-none sm:w-32">
+              <Select value={channelFilter} onChange={(e) => setChannelFilter(e.target.value)} className="h-8 w-32 shrink-0 text-xs">
                 <option value="">{t.positions.allChannels}</option>
                 {availableChannels.map((c) => <option key={c} value={c}>{c}</option>)}
               </Select>
             )}
             {activeTab === "list" && (
-              <Select value={riskFilter} onChange={(e) => setRiskFilter(e.target.value)} className="h-8 flex-1 text-xs sm:flex-none sm:w-28">
+              <Select value={riskFilter} onChange={(e) => setRiskFilter(e.target.value)} className="h-8 w-28 shrink-0 text-xs">
                 <option value="">{t.positions.allRiskLevels}</option>
                 <option value="低风险">{t.riskLevelLabels.low}</option>
                 <option value="中低风险">{t.riskLevelLabels.lowMedium}</option>
@@ -394,7 +397,7 @@ export default function Positions() {
               </Select>
             )}
             {activeTab === "list" && viewMode === "grid" && (
-              <Select value={sortField} onChange={(e) => { setSortField(e.target.value); setSortDir("desc") }} className="h-8 flex-1 text-xs sm:flex-none sm:w-32" aria-label={t.positions.sortBy}>
+              <Select value={sortField} onChange={(e) => { setSortField(e.target.value); setSortDir("desc") }} className="h-8 w-32 shrink-0 text-xs" aria-label={t.positions.sortBy}>
                 <option value="value">{t.positions.sortValue}</option>
                 <option value="pnl">{t.positions.sortPnl}</option>
                 <option value="return">{t.positions.sortReturn}</option>
@@ -403,7 +406,7 @@ export default function Positions() {
               </Select>
             )}
             {activeTab === "list" && (
-              <div className="flex items-center rounded-md border border-border overflow-hidden">
+              <div className="flex shrink-0 items-center rounded-md border border-border overflow-hidden">
                 <Button
                   variant={viewMode === "list" ? "default" : "ghost"}
                   size="sm"
@@ -430,7 +433,7 @@ export default function Positions() {
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-8 gap-1.5 px-2 text-xs"
+                    className="h-8 shrink-0 gap-1.5 px-2 text-xs"
                     title={t.positions.columns}
                     aria-label={t.positions.columns}
                   >
@@ -470,8 +473,10 @@ export default function Positions() {
                 </PopoverContent>
               </Popover>
             )}
-          </div>
-        </div>
+              </div>
+            </div>
+          }
+        />
         <TabsContent value="list" className="space-y-4">
 
       {/* 按基金合并视图（主视图） */}
@@ -487,7 +492,7 @@ export default function Positions() {
             {sortedRows.length === 0 ? (
             <EmptyState title={t.positions.noPositions} />
           ) : (
-            <Table className="[&_td]:px-2 [&_th]:px-2 sm:[&_td]:px-4 sm:[&_th]:px-4">
+            <Table containerClassName="table-sticky-scroll" className="[&_td]:px-2 [&_th]:px-2 sm:[&_td]:px-4 sm:[&_th]:px-4">
               <TableHeader>
                   <TableRow>
                     {visibleColumns.map((col) =>
@@ -784,7 +789,7 @@ export default function Positions() {
               }
               if (closedSorted.length === 0) return <p className="py-4 text-center text-muted-foreground">{t.positions.noClosedRecords}</p>
               return (
-                <Table>
+                <Table containerClassName="table-sticky-scroll">
                   <TableHeader>
                     <TableRow>
                       <ClosedSortHeader field="name">{t.common.name}</ClosedSortHeader>

@@ -15,6 +15,7 @@ import { CHART_COLORS } from "@/lib/chartPalette"
 import MetricCard from "@/components/MetricCard"
 import PageHeader from "@/components/PageHeader"
 import LoadingState from "@/components/LoadingState"
+import { OverviewSkeleton } from "@/components/PageSkeletons"
 import EmptyState from "@/components/EmptyState"
 import { useLang } from "@/i18n/LanguageContext"
 import { translateFundType, translateChannel, translateRiskLevel } from "@/lib/taxonomyLabels"
@@ -148,7 +149,7 @@ export default function Overview() {
   }, [reloadEstimate, hasEstimate])
 
   if (se) return <ErrorState message={se} onRetry={reloadSummary} />
-  if (sl || !summary) return <LoadingState />
+  if (sl || !summary) return <OverviewSkeleton title={t.overview.title} icon={<LayoutDashboard className="h-5 w-5" />} label={t.common.loading} />
 
   const noData = summary.holding_count === 0
   if (noData) {

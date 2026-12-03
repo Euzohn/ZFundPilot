@@ -581,6 +581,8 @@ cd frontend && npx tsc --noEmit   # 前端类型检查
 
 ### [Unreleased]
 
+- style: 前端交互与可访问性改进——① 移动抽屉改用 Radix Dialog（焦点陷阱 / 主滚动锁定 / Esc 与遮罩关闭 / 焦点还原）；② 新增 `PageSkeletons`，Overview/Positions/Transactions 首屏改用骨架屏（`role=status` + `aria-busy`）；③ `PageHeader` 新增 `subheader`，Settings/Positions/Transactions 的 Tabs 与 Positions 筛选栏随标题栏吸顶，长表格容器内滚动 + sticky 表头，Transactions 筛选工具栏二级吸顶。新增 3 例，前端全量 290，tsc/build 干净；无依赖变更
+
 - style: 前端体验细节修复——① 路由切换重置 `Layout` 主滚动容器到顶部；② 新增 `AppToaster` 让 Toast 跟随 `.dark` 主题并移到底部右侧（`offset`/`mobileOffset` 16），避开移动端顶栏；③ 移动端吸顶标题栏压缩（`pt-3 pb-2`、副标题 `text-xs`）；④ 可点击表格行/卡片/展开行补 `focus-visible` 焦点环与键盘可达；⑤ 侧边栏品牌 `<h1>` 改 `<span>` 消除重复 h1。新增 `AppToaster.test.tsx` 与 `Layout.test.tsx` 2 例，前端全量 287，tsc/build 干净；无依赖变更
 
 - style: 页面标题栏（`PageHeader`，图标 + 名称）改为吸顶——移动端固定在 `h-14` 顶栏下方（`top-14`）、桌面固定视口顶部（`md:top-0`），负外边距抵消 Layout 内容区 padding 实现满宽背景；`.page-header-glass` 提供磨砂 / 液态玻璃质感（半透明底色 + `backdrop-filter: blur(24px) saturate(180%)` + 顶部高光与柔和投影，`@supports` 不支持时退回接近不透明保证可读性）。基金详情页自定义头部（返回 + 基金名 + 标签）同步吸顶，内部 `PageHeader` 传 `sticky={false}`；侧边栏 `.sidebar-glass` 同步玻璃化（半透明卡片 + 渐变高光 + 内高光/投影；桌面并排布局背后无内容可模糊，主要体现为分层质感，移动抽屉浮于内容上可见毛玻璃）。新增 `PageHeader.test.tsx` 2 例，前端全量 285，tsc 干净；无依赖变更

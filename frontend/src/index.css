@@ -432,10 +432,20 @@ html, body {
   }
 }
 
-/* ── 长表格：容器内滚动 + 表头吸附 ── */
+/* ── 长表格：按视口自适应高度 + 容器内滚动 + 表头吸附 ── */
 .table-sticky-scroll {
-  max-height: min(65vh, 44rem);
+  /* 按可视区高度填充：减去移动顶栏 3.5rem + 吸顶标题/二级导航 + 卡片头/提示/内边距，
+     长列表用满剩余空间，避免底部留下大片空白；极小屏保留 18rem 下限 */
+  max-height: max(18rem, calc(100vh - 3.5rem - var(--page-header-height, 0px) - 9rem));
+  max-height: max(18rem, calc(100dvh - 3.5rem - var(--page-header-height, 0px) - 9rem));
   overscroll-behavior: contain;
+}
+
+@media (min-width: 768px) {
+  .table-sticky-scroll {
+    max-height: max(18rem, calc(100vh - var(--page-header-height, 0px) - 9rem));
+    max-height: max(18rem, calc(100dvh - var(--page-header-height, 0px) - 9rem));
+  }
 }
 
 .table-sticky-scroll thead th {

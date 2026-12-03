@@ -581,6 +581,8 @@ cd frontend && npx tsc --noEmit   # 前端类型检查
 
 ### [Unreleased]
 
+- style: 持仓明细页长表格高度按可视区自适应——`.table-sticky-scroll` 从固定 `min(65vh, 44rem)` 改为 `max(18rem, calc(100dvh - 3.5rem - var(--page-header-height) - 9rem))`（桌面不再减移动顶栏 3.5rem），长列表填满吸顶标题/卡片头之外的剩余高度，消除高分屏上「持仓列表」卡片下方大片空白；极小屏保留 18rem 下限，容器内滚动 + sticky 表头不变。纯 CSS，无依赖变更
+
 - style: 前端交互与可访问性改进——① 移动抽屉改用 Radix Dialog（焦点陷阱 / 主滚动锁定 / Esc 与遮罩关闭 / 焦点还原）；② 新增 `PageSkeletons`，Overview/Positions/Transactions 首屏改用骨架屏（`role=status` + `aria-busy`）；③ `PageHeader` 新增 `subheader`，Settings/Positions/Transactions 的 Tabs 与 Positions 筛选栏随标题栏吸顶，长表格容器内滚动 + sticky 表头，Transactions 筛选工具栏二级吸顶。新增 3 例，前端全量 290，tsc/build 干净；无依赖变更
 
 - style: 前端体验细节修复——① 路由切换重置 `Layout` 主滚动容器到顶部；② 新增 `AppToaster` 让 Toast 跟随 `.dark` 主题并移到底部右侧（`offset`/`mobileOffset` 16），避开移动端顶栏；③ 移动端吸顶标题栏压缩（`pt-3 pb-2`、副标题 `text-xs`）；④ 可点击表格行/卡片/展开行补 `focus-visible` 焦点环与键盘可达；⑤ 侧边栏品牌 `<h1>` 改 `<span>` 消除重复 h1。新增 `AppToaster.test.tsx` 与 `Layout.test.tsx` 2 例，前端全量 287，tsc/build 干净；无依赖变更

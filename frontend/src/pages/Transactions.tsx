@@ -1274,7 +1274,7 @@ function TransactionList({ onEdit, onViewFund }: { onEdit: (tx: Transaction) => 
                 {visibleTxs?.map((tx) => {
                 const fund = funds[tx.fund_code]
                 return (
-                  <TableRow key={tx.id} onClick={() => setViewingTx(tx)} className="cursor-pointer"
+                  <TableRow key={tx.id} onClick={() => setViewingTx(tx)} className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     tabIndex={0} role="button"
                     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setViewingTx(tx) } }}>
                     <TableCell className="text-xs text-muted-foreground">{tx.id}</TableCell>

@@ -512,7 +512,7 @@ export default function Positions() {
                   return (
                     <TableRow
                       key={code}
-                      className="cursor-pointer"
+                      className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                       onClick={() => navigate(`/fund/${code}`)}
                       tabIndex={0}
                       role="button"
@@ -616,7 +616,7 @@ export default function Positions() {
                 return (
                   <div
                     key={code}
-                    className="card-hover bg-card rounded-xl p-5 cursor-pointer"
+                    className="card-hover bg-card rounded-xl p-5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                     onClick={() => navigate(`/fund/${code}`)}
                     tabIndex={0}
                     role="button"
@@ -797,8 +797,11 @@ export default function Positions() {
                     {closedSorted.map(([code, m]) => (
                       <TableRow
                         key={code}
-                        className="cursor-pointer"
+                        className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                         onClick={() => navigate(`/fund/${code}`)}
+                        tabIndex={0}
+                        role="button"
+                        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); navigate(`/fund/${code}`) } }}
                       >
                         <TableCell>
                           <div className="flex flex-col">

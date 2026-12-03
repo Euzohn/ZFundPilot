@@ -203,7 +203,7 @@ export default function FundDetail() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="sticky top-14 z-30 -mx-4 -mt-4 flex items-center gap-3 flex-wrap px-4 pb-3 pt-4 page-header-glass md:top-0 md:-mx-8 md:-mt-6 md:px-8 md:pb-4 md:pt-6">
+      <div className="sticky top-14 z-30 -mx-4 -mt-4 flex items-center gap-3 flex-wrap px-4 pb-2 pt-3 page-header-glass md:top-0 md:-mx-8 md:-mt-6 md:px-8 md:pb-4 md:pt-6">
         <Button variant="ghost" size="icon" onClick={() => navigate("/positions")} title={t.common.back} className="shrink-0">
           <ArrowLeft className="h-5 w-5" />
         </Button>
@@ -810,7 +810,7 @@ export default function FundDetail() {
               </TableHeader>
               <TableBody>
                 {txs.map((tx) => (
-                  <TableRow key={tx.id} onClick={() => setViewingTx(tx)} className="cursor-pointer"
+                  <TableRow key={tx.id} onClick={() => setViewingTx(tx)} className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     tabIndex={0} role="button"
                     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setViewingTx(tx) } }}>
                     <TableCell>{tx.date}</TableCell>

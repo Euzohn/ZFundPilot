@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { NavLink, Outlet, useLocation } from "react-router-dom"
 import { api } from "@/api/client"
 import Logo from "./Logo"
@@ -168,8 +168,14 @@ export default function Layout() {
   const [tpSlCount, setTpSlCount] = useState(0)
   const [proposalCount, setProposalCount] = useState(0)
   const location = useLocation()
+  const mainRef = useRef<HTMLElement>(null)
 
   useEffect(() => { setMobileOpen(false) }, [location.pathname])
+
+  // 路由切换后回到顶部：main 是持久滚动容器，否则从长列表切页会停在新页面中间
+  useEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = 0
+  }, [location.pathname])
 
   useEffect(() => {
     if (!mobileOpen) return
@@ -245,7 +251,7 @@ export default function Layout() {
             <Logo className="h-6 w-6" />
           </div>
           {!collapsed && (
-            <h1 className="text-base font-bold text-foreground tracking-tight whitespace-nowrap">ZFundPilot</h1>
+            <span className="text-base font-bold text-foreground tracking-tight whitespace-nowrap">ZFundPilot</span>
           )}
           <NotificationBell
             className={collapsed ? undefined : "ml-auto"}
@@ -323,7 +329,7 @@ export default function Layout() {
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
               <Logo className="h-6 w-6" />
             </div>
-            <h1 className="text-base font-bold text-foreground tracking-tight whitespace-nowrap">ZFundPilot</h1>
+            <span className="text-base font-bold text-foreground tracking-tight whitespace-nowrap">ZFundPilot</span>
           </div>
           <button
             onClick={() => setMobileOpen(false)}
@@ -338,7 +344,7 @@ export default function Layout() {
       </aside>
 
       {/* Main content */}
-      <main id="main-content" className="flex-1 overflow-y-auto pt-14 md:pt-0">
+      <main id="main-content" ref={mainRef} className="flex-1 overflow-y-auto pt-14 md:pt-0">
         <div className="mx-auto max-w-7xl px-4 py-4 md:px-8 md:py-6">
           <div key={location.pathname} className="page-transition">
             <Outlet />

@@ -595,8 +595,11 @@ function FragmentRow({
   return (
     <>
       <TableRow
-        className={cn("cursor-pointer border-t border-border/50", expanded && "bg-muted/30")}
+        className={cn("cursor-pointer border-t border-border/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", expanded && "bg-muted/30")}
         onClick={onToggle}
+        tabIndex={0}
+        role="button"
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggle() } }}
       >
         <TableCell className="px-1 py-1.5 text-muted-foreground">
           {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}

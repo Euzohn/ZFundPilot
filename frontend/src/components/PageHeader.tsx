@@ -29,7 +29,7 @@ export default function PageHeader({
         "flex items-start justify-between gap-4",
         sticky && [
           // 抵消 Layout 内容区上下内边距，让标题栏在滚动时贴住顶栏且背景满宽
-          "sticky top-14 z-30 -mx-4 -mt-4 px-4 pb-3 pt-4 page-header-glass",
+          "sticky top-14 z-30 -mx-4 -mt-4 px-4 pb-2 pt-3 page-header-glass",
           "md:top-0 md:-mx-8 md:-mt-6 md:px-8 md:pb-4 md:pt-6",
         ],
         className,
@@ -48,7 +48,7 @@ export default function PageHeader({
             {title}
           </h1>
           {subtitle && (
-            <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground md:mt-1 md:text-sm">{subtitle}</p>
           )}
         </div>
       </div>

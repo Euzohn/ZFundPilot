@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { fireEvent, render, waitFor } from "@testing-library/react"
-import { MemoryRouter } from "react-router-dom"
+import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { LanguageProvider } from "@/i18n/LanguageContext"
 import { CompareProvider } from "@/contexts/CompareContext"
 import Layout from "./Layout"
@@ -62,5 +62,30 @@ describe("Layout", () => {
     fireEvent(window, new Event("zfund:notifications-changed"))
 
     await waitFor(() => expect(mocks.getNotificationCount).toHaveBeenCalledTimes(4))
+  })
+
+  it("路由切换后主滚动容器回到顶部，侧栏品牌不再占用 h1", async () => {
+    const { container } = render(
+      <MemoryRouter initialEntries={["/overview"]}>
+        <LanguageProvider>
+          <CompareProvider>
+            <Routes>
+              <Route element={<Layout />}>
+                <Route path="overview" element={<div>overview</div>} />
+                <Route path="positions" element={<div>positions</div>} />
+              </Route>
+            </Routes>
+          </CompareProvider>
+        </LanguageProvider>
+      </MemoryRouter>,
+    )
+
+    const main = container.querySelector("main") as HTMLElement
+    Object.defineProperty(main, "scrollTop", { value: 480, writable: true, configurable: true })
+    expect(container.querySelector("h1")).toBeNull()
+
+    fireEvent.click(container.querySelector('a[href="/positions"]') as HTMLElement)
+
+    await waitFor(() => expect(main.scrollTop).toBe(0))
   })
 })

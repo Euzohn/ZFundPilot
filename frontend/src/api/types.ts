@@ -725,6 +725,7 @@ export interface AutoInvestPlan {
   last_tx_id: number | null
   created_at: string
   updated_at: string
+  fee_mode?: 'auto' | 'free'
   purchase_status?: string
   daily_limit?: number
   min_purchase?: number
@@ -880,6 +881,8 @@ export interface PlanSnapshot {
   day_of_month: number | null
   channel: string
   note: string
+  fee_mode?: 'auto' | 'free'
+  fee_mode_label?: string
   enabled: boolean
   next_run: string | null
   last_run: string | null
@@ -930,6 +933,9 @@ export interface ProposalSummary {
   schedule?: string
   day_of_week?: number | null
   day_of_month?: number | null
+  fee_mode?: 'auto' | 'free'
+  fee_mode_label?: string
+  fee_locked?: boolean
   enabled?: boolean
   enabled_before?: boolean
   enabled_after?: boolean

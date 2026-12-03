@@ -994,7 +994,7 @@ const PLAN_CADENCE_LABELS: Record<string, (t: {
 }
 
 function planFieldLabel(field: string, t: {
-  proposals: { colFund: string; colAmount: string; channel: string; note: string; planCadence: string; planDayOfWeek: string; planDayOfMonth: string }
+  proposals: { colFund: string; colAmount: string; channel: string; note: string; planCadence: string; planDayOfWeek: string; planDayOfMonth: string; planFeeMode: string }
   transactions: { daily: string; weekly: string; biweekly: string; monthly: string }
 }): string {
   switch (field) {
@@ -1005,12 +1005,13 @@ function planFieldLabel(field: string, t: {
     case "day_of_month": return t.proposals.planDayOfMonth
     case "channel": return t.proposals.channel
     case "note": return t.proposals.note
+    case "fee_mode": return t.proposals.planFeeMode
     default: return field
   }
 }
 
 function formatPlanField(field: string, value: unknown, t: {
-  transactions: { daily: string; weekly: string; biweekly: string; monthly: string; weekdays: string[] }
+  transactions: { daily: string; weekly: string; biweekly: string; monthly: string; weekdays: string[]; feeModeAutoShort: string; feeModeFreeShort: string }
 }): string {
   if (value === null || value === undefined || value === "") return "—"
   if (field === "amount" && typeof value === "number") return money(value)
@@ -1020,6 +1021,9 @@ function formatPlanField(field: string, value: unknown, t: {
   if (field === "day_of_week" && typeof value === "number") {
     const weekdays = t.transactions.weekdays
     return weekdays ? weekdays[value] ?? String(value) : String(value)
+  }
+  if (field === "fee_mode" && typeof value === "string") {
+    return value === "free" ? t.transactions.feeModeFreeShort : t.transactions.feeModeAutoShort
   }
   return String(value)
 }
@@ -1251,6 +1255,9 @@ function PlanSection({ summary }: { summary: ProposalSummary }) {
         <DetailRow label={t.proposals.colAmount}>{money(summary.amount)}</DetailRow>
         <DetailRow label={t.proposals.planSchedule}>
           {planScheduleLabel(summary)}
+        </DetailRow>
+        <DetailRow label={t.proposals.planFeeMode}>
+          {formatPlanField("fee_mode", summary.fee_mode, t)}
         </DetailRow>
         {op === "toggle_plan" ? (
           <DetailRow label={t.proposals.planState}>

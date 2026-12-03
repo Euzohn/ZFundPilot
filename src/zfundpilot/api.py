@@ -5823,6 +5823,7 @@ class AutoInvestPlanCreate(BaseModel):
     day_of_month: int | None = None
     channel: str = ""
     note: str = "定投"
+    fee_mode: str = auto_invest.DEFAULT_FEE_MODE
 
     @field_validator("fund_code")
     @classmethod
@@ -5843,6 +5844,13 @@ class AutoInvestPlanCreate(BaseModel):
     def validate_cadence(cls, v: str) -> str:
         if v not in auto_invest.CADENCES:
             raise ValueError(f"频率仅支持 {' / '.join(auto_invest.CADENCES)}")
+        return v
+
+    @field_validator("fee_mode")
+    @classmethod
+    def validate_fee_mode(cls, v: str) -> str:
+        if v not in auto_invest.FEE_MODES:
+            raise ValueError(f"手续费策略仅支持 {' / '.join(auto_invest.FEE_MODES)}")
         return v
 
     @model_validator(mode="after")
@@ -5875,13 +5883,15 @@ def create_auto_invest_plan(request: Request, body: AutoInvestPlanCreate) -> dic
         "day_of_month": body.day_of_month,
         "channel": body.channel,
         "note": body.note,
+        "fee_mode": body.fee_mode,
     }
     plan["next_run"] = auto_invest.calculate_next_run(plan)
     plan_id = db.add_auto_invest_plan(**plan)
     db.log_audit("auto_invest_plan_create", ip=_get_client_ip(request),
                   username=config.AUTH_USERNAME if config.AUTH_ENABLED else None,
                   detail={"plan_id": plan_id, "fund_code": body.fund_code,
-                          "cadence": body.cadence, "amount": body.amount})
+                          "cadence": body.cadence, "amount": body.amount,
+                          "fee_mode": body.fee_mode})
     return {"id": plan_id, **plan, "next_run": plan["next_run"]}
 
 
@@ -5912,13 +5922,15 @@ def update_auto_invest_plan(request: Request, plan_id: int, body: AutoInvestPlan
         "day_of_month": body.day_of_month,
         "channel": body.channel,
         "note": body.note,
+        "fee_mode": body.fee_mode,
     }
     plan["next_run"] = auto_invest.calculate_next_run(plan)
     db.update_auto_invest_plan(plan_id, **plan)
     db.log_audit("auto_invest_plan_update", ip=_get_client_ip(request),
                   username=config.AUTH_USERNAME if config.AUTH_ENABLED else None,
                   detail={"plan_id": plan_id, "fund_code": body.fund_code,
-                          "cadence": body.cadence, "amount": body.amount})
+                          "cadence": body.cadence, "amount": body.amount,
+                          "fee_mode": body.fee_mode})
     return {"ok": True}
 
 

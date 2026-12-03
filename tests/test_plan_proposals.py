@@ -195,6 +195,28 @@ class TestCreatePlan:
         assert second.replayed is True
         assert second.data["proposal_id"] == first.data["proposal_id"]
 
+    def test_create_plan_defaults_fee_mode_auto(self, temp_db):
+        result = _create_plan(_plans_principal(), WEEKLY)
+        assert result.http_status == 201
+        assert result.data["summary"]["fee_mode"] == "auto"
+        assert result.data["summary"]["fee_mode_label"] == "自动费率"
+
+    def test_create_plan_with_free_fee_mode(self, temp_db):
+        result = _create_plan(_plans_principal(), {**WEEKLY, "fee_mode": "free"})
+        assert result.http_status == 201
+        summary = result.data["summary"]
+        assert summary["fee_mode"] == "free"
+        assert summary["fee_mode_label"] == "免手续费"
+        approved = svc.approve_proposal(
+            result.data["proposal_id"], reviewer="admin")
+        assert approved.code == "succeeded"
+        assert db.get_auto_invest_plans()[0]["fee_mode"] == "free"
+
+    def test_create_plan_rejects_invalid_fee_mode(self, temp_db):
+        with pytest.raises(svc.ProposalValidationError) as exc_info:
+            _create_plan(_plans_principal(), {**WEEKLY, "fee_mode": "discount"})
+        assert exc_info.value.field == "fee_mode"
+
 
 # ---------------------------------------------------------------------------
 # update_plan
@@ -213,6 +235,41 @@ class TestUpdatePlan:
         assert summary["plan_id"] == pid
         assert "amount" in summary["changed_fields"]
         assert summary["after"]["amount"] == 800.0
+
+    def test_plan_digest_covers_fee_mode(self, temp_db):
+        pid = _make_existing_plan()
+        before = _digest(pid)
+        db.update_auto_invest_plan(pid, fee_mode="free")
+        assert _digest(pid) != before
+
+    def test_update_fee_mode_patch_and_approve(self, temp_db):
+        pid = _make_existing_plan()
+        before_digest = _digest(pid)
+        result = svc.create_proposal(
+            _plans_principal(), operation_type=svc.OPERATION_UPDATE_PLAN,
+            params={"plan_id": pid, "expected_digest": before_digest,
+                    "fee_mode": "free"},
+            idempotency_key=KEY_A)
+        assert result.http_status == 201
+        summary = result.data["summary"]
+        assert "fee_mode" in summary["changed_fields"]
+        assert summary["after"]["fee_mode"] == "free"
+        assert summary["after"]["fee_mode_label"] == "免手续费"
+        approved = svc.approve_proposal(
+            result.data["proposal_id"], reviewer="admin")
+        assert approved.code == "succeeded"
+        assert db.get_auto_invest_plan(pid)["fee_mode"] == "free"
+        assert _digest(pid) != before_digest
+
+    def test_update_rejects_invalid_fee_mode(self, temp_db):
+        pid = _make_existing_plan()
+        with pytest.raises(svc.ProposalValidationError) as exc_info:
+            svc.create_proposal(
+                _plans_principal(), operation_type=svc.OPERATION_UPDATE_PLAN,
+                params={"plan_id": pid, "expected_digest": _digest(pid),
+                        "fee_mode": "discount"},
+                idempotency_key=KEY_A)
+        assert exc_info.value.field == "fee_mode"
 
     def test_update_requires_plan_id_and_digest(self, temp_db):
         with pytest.raises(svc.ProposalValidationError) as exc_info:

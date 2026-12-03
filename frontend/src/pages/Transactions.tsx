@@ -1606,6 +1606,7 @@ function AutoInvestPlansPanel({ prefillCode, prefillChannel, onPrefillConsumed }
   const [dayOfMonth, setDayOfMonth] = useState("15")
   const [channel, setChannel] = useState("")
   const [note, setNote] = useState(t.transactions.autoInvest)
+  const [feeMode, setFeeMode] = useState<"auto" | "free">("auto")
   const [channels] = useState<string[]>(() => getChannels())
 
   useEffect(() => {
@@ -1615,6 +1616,7 @@ function AutoInvestPlansPanel({ prefillCode, prefillChannel, onPrefillConsumed }
       setEditingPlan(null)
       setAmount(""); setCadence("week"); setDayOfWeek("0")
       setDayOfMonth("15"); setNote(t.transactions.autoInvest)
+      setFeeMode("auto")
       setDialogOpen(true)
       onPrefillConsumed?.()
     }
@@ -1653,6 +1655,7 @@ function AutoInvestPlansPanel({ prefillCode, prefillChannel, onPrefillConsumed }
     setEditingPlan(null)
     setCode(""); setAmount(""); setCadence("week"); setDayOfWeek("0")
     setDayOfMonth("15"); setChannel(""); setNote(t.transactions.autoInvest)
+    setFeeMode("auto")
     setDialogOpen(true)
   }
 
@@ -1665,6 +1668,7 @@ function AutoInvestPlansPanel({ prefillCode, prefillChannel, onPrefillConsumed }
     setDayOfMonth(String(plan.day_of_month ?? 15))
     setChannel(plan.channel)
     setNote(plan.note)
+    setFeeMode(plan.fee_mode === "free" ? "free" : "auto")
     setDialogOpen(true)
   }
 
@@ -1682,6 +1686,7 @@ function AutoInvestPlansPanel({ prefillCode, prefillChannel, onPrefillConsumed }
         day_of_month: cadence === "month" ? parseInt(dayOfMonth) : null,
         channel,
         note,
+        fee_mode: feeMode,
       }
       if (editingPlan) {
         await api.updateAutoInvestPlan(editingPlan.id, body)
@@ -1804,6 +1809,9 @@ function AutoInvestPlansPanel({ prefillCode, prefillChannel, onPrefillConsumed }
                   <span>{cadenceDesc(plan)}</span>
                   {plan.next_run && <span>{t.transactions.nextRun}: {plan.next_run}</span>}
                   {plan.last_run && <span>{t.transactions.lastRun}: {plan.last_run}</span>}
+                  {plan.fee_mode === "free" && (
+                    <span className="text-success">{t.components.feeFree}</span>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => openEdit(plan)}>
@@ -1873,6 +1881,16 @@ function AutoInvestPlansPanel({ prefillCode, prefillChannel, onPrefillConsumed }
                 <Input type="number" value={dayOfMonth} onChange={(e) => setDayOfMonth(e.target.value)} min="1" max="31" />
               </div>
             ) : null}
+            <div className="space-y-1.5">
+              <Label>{t.transactions.feeStrategy}</Label>
+              <Select value={feeMode} onChange={(e) => setFeeMode(e.target.value as "auto" | "free")}>
+                <option value="auto">{t.transactions.feeModeAuto}</option>
+                <option value="free">{t.transactions.feeModeFree}</option>
+              </Select>
+              <p className="text-[11px] text-muted-foreground">
+                {feeMode === "free" ? t.transactions.feeModeFreeHint : t.transactions.feeModeAutoHint}
+              </p>
+            </div>
             <div className="space-y-1.5">
               <Label>{t.common.channel}</Label>
               <Select value={channel} onChange={(e) => setChannel(e.target.value)}>

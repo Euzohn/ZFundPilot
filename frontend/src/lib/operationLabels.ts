@@ -44,15 +44,19 @@ export function operationLabel(operationType: string): string {
 // 回填手续费来源（fee_source）标签。
 const FEE_SOURCE_LABELS: Record<string, string> = {
   existing: "沿用原手续费",
+  locked: "沿用已锁定手续费",
   fetched: "抓取费率",
   explicit: "显式提供",
+  plan_free: "计划免手续费",
   needs_fee: "需提供手续费",
 }
 
 const FEE_SOURCE_LABELS_EN: Record<string, string> = {
   existing: "Existing fee",
+  locked: "Locked fee",
   fetched: "Fetched rate",
   explicit: "Explicit fee",
+  plan_free: "Plan fee free",
   needs_fee: "Fee required",
 }
 

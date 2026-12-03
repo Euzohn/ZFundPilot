@@ -568,6 +568,7 @@ export const api = {
     day_of_month?: number | null
     channel?: string
     note?: string
+    fee_mode?: 'auto' | 'free'
   }) => request<{ id: number }>("/auto-invest/plans", {
     method: "POST",
     body: JSON.stringify(plan),
@@ -580,6 +581,7 @@ export const api = {
     day_of_month?: number | null
     channel?: string
     note?: string
+    fee_mode?: 'auto' | 'free'
   }) => request<{ ok: boolean }>(`/auto-invest/plans/${id}`, {
     method: "PUT",
     body: JSON.stringify(plan),

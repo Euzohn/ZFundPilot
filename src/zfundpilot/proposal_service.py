@@ -122,9 +122,14 @@ CADENCE_LABELS = {
     "month": "每月",
 }
 _WEEKDAY_CHARS = "一二三四五六日"  # day_of_week 0=周一
+# 计划级手续费策略展示标签（与 auto_invest.FEE_MODES 对应）。
+FEE_MODE_LABELS = {
+    "auto": "自动费率",
+    "free": "免手续费",
+}
 PLAN_CONFIG_FIELDS = (
     "fund_code", "amount", "cadence", "day_of_week", "day_of_month",
-    "channel", "note",
+    "channel", "note", "fee_mode",
 )
 
 PROPOSAL_TTL_DAYS = 7
@@ -476,6 +481,9 @@ def _build_summary(fund_name: str, operation_type: str,
             "day_of_month": params.get("day_of_month"),
             "channel": params.get("channel", ""),
             "note": params.get("note", ""),
+            "fee_mode": params.get("fee_mode", auto_invest.DEFAULT_FEE_MODE),
+            "fee_mode_label": FEE_MODE_LABELS.get(
+                params.get("fee_mode", auto_invest.DEFAULT_FEE_MODE), ""),
             "enabled": False,
             "next_run": (plan_context or {}).get("next_run"),
             "scheduler_hint": (
@@ -490,6 +498,8 @@ def _build_summary(fund_name: str, operation_type: str,
         after_fields = {
             **{key: merged.get(key) for key in PLAN_CONFIG_FIELDS},
             "cadence_label": CADENCE_LABELS.get(merged.get("cadence") or "", ""),
+            "fee_mode_label": FEE_MODE_LABELS.get(
+                merged.get("fee_mode") or auto_invest.DEFAULT_FEE_MODE, ""),
             "enabled": bool(before_fields.get("enabled")),
             "next_run": next_preview,
             "last_run": before_fields.get("last_run"),
@@ -516,6 +526,9 @@ def _build_summary(fund_name: str, operation_type: str,
             "day_of_month": merged.get("day_of_month"),
             "channel": merged.get("channel") or "",
             "note": merged.get("note") or "",
+            "fee_mode": merged.get("fee_mode") or auto_invest.DEFAULT_FEE_MODE,
+            "fee_mode_label": FEE_MODE_LABELS.get(
+                merged.get("fee_mode") or auto_invest.DEFAULT_FEE_MODE, ""),
             "enabled": bool(before_fields.get("enabled")),
             "next_run": next_preview,
             "before": before_fields,
@@ -558,6 +571,8 @@ def _build_summary(fund_name: str, operation_type: str,
                 before_fields.get("day_of_month")),
             "channel": before_fields.get("channel", ""),
             "note": before_fields.get("note", ""),
+            "fee_mode": before_fields.get("fee_mode") or auto_invest.DEFAULT_FEE_MODE,
+            "fee_mode_label": before_fields.get("fee_mode_label", ""),
             "enabled_before": bool(before_fields.get("enabled")),
             "enabled_after": target_enabled,
             "next_run": next_run,
@@ -582,6 +597,8 @@ def _build_summary(fund_name: str, operation_type: str,
                 before_fields.get("day_of_month")),
             "channel": before_fields.get("channel", ""),
             "note": before_fields.get("note", ""),
+            "fee_mode": before_fields.get("fee_mode") or auto_invest.DEFAULT_FEE_MODE,
+            "fee_mode_label": before_fields.get("fee_mode_label", ""),
             "enabled": bool(before_fields.get("enabled")),
             "next_run": before_fields.get("next_run"),
             "last_run": before_fields.get("last_run"),
@@ -680,9 +697,11 @@ def _build_summary(fund_name: str, operation_type: str,
             "date": trade_date,
             "is_t1": bool(ctx.get("is_t1")),
             "fee": ctx.get("fee"),
+            "fee_locked": bool(ctx.get("fee_locked")),
             "fee_source": fee_source,
             "fee_source_label": {
                 "fetched": "抓取费率", "explicit": "显式提供",
+                "plan_free": "计划免手续费",
             }.get(fee_source, fee_source),
             "channel": ctx.get("channel", ""),
             "note": ctx.get("note", ""),
@@ -1414,6 +1433,11 @@ def _validate_plan_config(config: dict) -> None:
             raise ProposalValidationError(
                 "day_of_month",
                 "daily 频率不支持 day_of_month，请显式置为 null")
+    fee_mode = config.get("fee_mode", auto_invest.DEFAULT_FEE_MODE)
+    if fee_mode not in auto_invest.FEE_MODES:
+        raise ProposalValidationError(
+            "fee_mode",
+            f"fee_mode 仅支持 {' / '.join(auto_invest.FEE_MODES)}")
 
 
 def _plan_config_from_params(params: dict) -> dict[str, Any]:
@@ -1426,6 +1450,7 @@ def _plan_config_from_params(params: dict) -> dict[str, Any]:
         "day_of_month": params.get("day_of_month"),
         "channel": params.get("channel", ""),
         "note": params.get("note", "定投"),
+        "fee_mode": params.get("fee_mode", auto_invest.DEFAULT_FEE_MODE),
     }
 
 
@@ -1448,6 +1473,7 @@ def validate_create_plan_params(params: object) -> dict[str, Any]:
         "day_of_month": config["day_of_month"],
         "channel": _clean_text(config["channel"], "channel", REASON_MAX_LEN),
         "note": _clean_text(config["note"], "note", REASON_MAX_LEN),
+        "fee_mode": config["fee_mode"],
     }
 
 
@@ -1495,6 +1521,12 @@ def validate_update_plan_params(params: object) -> dict[str, Any]:
             params["channel"], "channel", REASON_MAX_LEN)
     if "note" in params:
         patch["note"] = _clean_text(params["note"], "note", REASON_MAX_LEN)
+    if "fee_mode" in params:
+        if params["fee_mode"] not in auto_invest.FEE_MODES:
+            raise ProposalValidationError(
+                "fee_mode",
+                f"fee_mode 仅支持 {' / '.join(auto_invest.FEE_MODES)}")
+        patch["fee_mode"] = params["fee_mode"]
     if not patch:
         raise ProposalValidationError("params", "至少需要一个可修改字段")
     return {"plan_id": plan_id, "expected_digest": expected_digest, **patch}
@@ -1736,6 +1768,7 @@ def _merge_plan_patch(row: dict | sqlite3.Row, clean: dict) -> dict[str, Any]:
 def _plan_snapshot(row: dict | sqlite3.Row) -> dict[str, Any]:
     """从计划行生成展示快照（配置字段 + 调度器状态，用于前后对比）。"""
     data = dict(row) if isinstance(row, sqlite3.Row) else row
+    fee_mode = data.get("fee_mode") or auto_invest.DEFAULT_FEE_MODE
     return {
         "fund_code": data.get("fund_code") or "",
         "amount": data.get("amount"),
@@ -1745,6 +1778,8 @@ def _plan_snapshot(row: dict | sqlite3.Row) -> dict[str, Any]:
         "day_of_month": data.get("day_of_month"),
         "channel": data.get("channel") or "",
         "note": data.get("note") or "",
+        "fee_mode": fee_mode,
+        "fee_mode_label": FEE_MODE_LABELS.get(fee_mode, fee_mode),
         "enabled": bool(data.get("enabled")),
         "next_run": data.get("next_run"),
         "last_run": data.get("last_run"),
@@ -1818,6 +1853,7 @@ def _validate_alert_tx_link(
 # ---------------------------------------------------------------------------
 _BACKFILL_FEE_SOURCE_LABELS = {
     "existing": "沿用原手续费",
+    "locked": "沿用已锁定手续费",
     "fetched": "按本地/抓取费率计算",
     "explicit": "Agent 显式提供",
     "needs_fee": "创建时抓取费率或显式提供 fee",
@@ -1843,6 +1879,10 @@ def _backfill_fee(tx: Transaction) -> tuple[float, str, str | None, str]:
     分红/再投资不涉及手续费，沿用 0。只读计算、不产生任何写操作；费率缺失时
     可能联网抓取费率（带内存缓存），故本函数必须在写事务之外调用。
     """
+    if tx.fee_locked:
+        # 手续费已锁定（计划免收 / 显式 fee）：不得重算，否则免收的 0 会被
+        # 公开费率覆盖。
+        return tx.fee, "locked", None, ""
     if tx.fee:
         return tx.fee, "existing", None, ""
     if tx.action == "buy":
@@ -1900,6 +1940,8 @@ def _preview_backfill_row(conn: sqlite3.Connection, row: sqlite3.Row,
     if explicit_fee is not None:
         tx.fee = float(explicit_fee)
         fee_source = "explicit"
+    elif tx.fee_locked:
+        fee_source = "locked"
     elif tx.fee:
         fee_source = "existing"
     elif fetch_fee:
@@ -2183,8 +2225,19 @@ def _prepare_execute_plan(
     is_t1 = trade_date == today and now.hour >= config.T1_CUTOFF_HOUR
 
     fee = clean.get("fee")
-    fee_source = "explicit"
-    if fee is None:
+    fee_locked = False
+    if fee is not None:
+        # 显式 fee（含 0）是调用方的确定值：锁定，防止净值回填重算覆盖
+        # （Agent 一次性免收 = fee=0 的关键保护）。
+        fee = float(fee)
+        fee_source = "explicit"
+        fee_locked = True
+    elif (row["fee_mode"] or auto_invest.DEFAULT_FEE_MODE) == "free":
+        # 计划级免手续费（定投卡券）：不抓费率，锁定 0。
+        fee = 0.0
+        fee_source = "plan_free"
+        fee_locked = True
+    else:
         fee_result = fetch_fund.calc_purchase_fee(row["fund_code"], amount)
         # calc_purchase_fee 在费率未知时返回 fee=0 + code="fee_unknown"；
         # 不能把 0 当成已知费率静默写入（与 F6.2 回填口径一致）。
@@ -2225,6 +2278,7 @@ def _prepare_execute_plan(
         "trade_date": trade_date,
         "is_t1": is_t1,
         "fee": fee,
+        "fee_locked": fee_locked,
         "fee_source": fee_source,
         "plan_before": _plan_snapshot(row),
         "warnings": warnings,
@@ -3049,11 +3103,13 @@ def _exec_create_plan(conn: sqlite3.Connection, row: sqlite3.Row,
         cadence=clean["cadence"], day_of_week=clean.get("day_of_week"),
         day_of_month=clean.get("day_of_month"),
         channel=clean.get("channel", ""), note=clean.get("note", "定投"),
-        next_run=next_run, enabled=0)
+        next_run=next_run, enabled=0,
+        fee_mode=clean.get("fee_mode", auto_invest.DEFAULT_FEE_MODE))
     db.log_audit(
         "auto_invest_plan_create", ip=ip, username=reviewer,
         detail={"plan_id": plan_id, "fund_code": clean["fund_code"],
                 "cadence": clean["cadence"], "amount": clean["amount"],
+                "fee_mode": clean.get("fee_mode", auto_invest.DEFAULT_FEE_MODE),
                 "enabled": 0, "proposal_id": pid},
         conn=conn,
     )
@@ -3409,11 +3465,13 @@ def _exec_execute_plan(conn: sqlite3.Connection, row: sqlite3.Row,
             message="提案手续费快照缺失，无法执行",
             extra={"plan_id": plan_id})
     is_t1 = bool(summary.get("is_t1"))
+    fee_locked = bool(summary.get("fee_locked"))
     channel = target["channel"] or ""
     note = target["note"] or ""
     tx = Transaction(
         fund_code=target["fund_code"], action="buy", date=trade_date,
         amount=amount, shares=None, nav=None, fee=float(fee),
+        fee_locked=fee_locked,
         channel=channel, note=note, is_t1=is_t1,
     )
     tx.normalize()

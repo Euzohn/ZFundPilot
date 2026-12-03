@@ -153,6 +153,49 @@ class TestExecutePlanT1Logic:
             assert tx.is_t1 is True
 
 
+class TestExecutePlanFeeMode:
+    """验证计划级手续费策略：auto 按公开费率，free 免收并锁定。"""
+
+    def test_auto_mode_fetches_fee(self):
+        """fee_mode=auto 维持原行为：抓费率、写 fee、不锁定。"""
+        mock_dt = datetime(2026, 1, 5, 9, 0, tzinfo=_TZ)
+        plan = _make_plan(fee_mode="auto")
+        with _PatchEnv(mock_dt) as env:
+            env.mock_db.get_auto_invest_plan.return_value = plan
+            result = execute_plan(plan, manual=True)
+            assert result["fee"] == 1.5
+            assert result["fee_locked"] is False
+            assert env.mock_fetch.calc_purchase_fee.called
+            tx = env.mock_db.insert_transaction.call_args[0][1]
+            assert tx.fee == 1.5
+            assert tx.fee_locked is False
+
+    def test_free_mode_skips_fee_fetch_and_locks(self):
+        """fee_mode=free：不抓费率、fee=0、fee_locked=1（回填不重算）。"""
+        mock_dt = datetime(2026, 1, 5, 9, 0, tzinfo=_TZ)
+        plan = _make_plan(fee_mode="free")
+        with _PatchEnv(mock_dt) as env:
+            env.mock_db.get_auto_invest_plan.return_value = plan
+            result = execute_plan(plan, manual=True)
+            assert result["fee"] == 0.0
+            assert result["fee_locked"] is True
+            assert not env.mock_fetch.calc_purchase_fee.called
+            tx = env.mock_db.insert_transaction.call_args[0][1]
+            assert tx.fee == 0.0
+            assert tx.fee_locked is True
+
+    def test_missing_fee_mode_defaults_to_auto(self):
+        """旧行缺少 fee_mode（dict 无键）时按 auto 处理。"""
+        mock_dt = datetime(2026, 1, 5, 9, 0, tzinfo=_TZ)
+        plan = _make_plan()
+        plan.pop("fee_mode", None)
+        with _PatchEnv(mock_dt) as env:
+            env.mock_db.get_auto_invest_plan.return_value = plan
+            result = execute_plan(plan, manual=True)
+            assert result["fee"] == 1.5
+            assert result["fee_locked"] is False
+
+
 class TestExecutePlanManual:
     """验证手动/自动执行的 next_run 更新逻辑。"""
 

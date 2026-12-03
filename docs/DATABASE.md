@@ -75,6 +75,7 @@
 | `channel` | TEXT | DEFAULT '' | 购买渠道（支付宝/理财通/天天基金等） |
 | `note` | TEXT | DEFAULT '' | 备注 |
 | `is_t1` | INTEGER | DEFAULT 0 | T+1 待确认标记（1=T+1，净值用 date+1 回填） |
+| `fee_locked` | INTEGER | NOT NULL DEFAULT 0 | 手续费已锁定（1=免收或显式指定 `fee`）。净值回填/重算时跳过手续费，防止免收的 0 被公开费率覆盖 |
 | `conversion_id` | TEXT | DEFAULT '' | 基金转换链接 ID（同一转换的卖出/买入两腿共享） |
 | `source` | TEXT | DEFAULT '' | 来源标识：`agent` = Agent 可信单笔直记；空串 = 网页/CSV/提案审批 |
 | `created_at` | TEXT | DEFAULT datetime('now','localtime') | 创建时间 |
@@ -164,6 +165,7 @@
 | `day_of_month` | INTEGER |  | 月定投日（1-31） |
 | `channel` | TEXT | DEFAULT '' | 交易渠道 |
 | `note` | TEXT | DEFAULT '定投' | 备注 |
+| `fee_mode` | TEXT | NOT NULL DEFAULT 'auto' | 手续费策略：`auto` = 按公开申购费率计算；`free` = 免手续费（定投卡券），执行时 `fee=0` 并给流水打 `fee_locked=1` |
 | `enabled` | INTEGER | DEFAULT 1 | 是否启用（1=启用，0=停用） |
 | `next_run` | TEXT |  | 下次执行日期（YYYY-MM-DD） |
 | `last_run` | TEXT |  | 上次执行日期（YYYY-MM-DD） |
@@ -606,7 +608,8 @@ P3 Phase 2 新增。只存**业务引用与展示态**，业务状态仍在原�
 12. **`_migrate_add_purchase_status()`**: 为 `funds` 补申购状态字段
 13. **`_migrate_add_risk_level()`**: 为 `funds` 补 `risk_level`
 14. **`_migrate_add_transaction_source()`**: 为 `transactions` 补 `source`（可信直记写 `agent`，其余空串）
-15. **`_migrate_watchlist_revision()`**: 为 `watchlist` 补 `revision` 并回填版本 1
+15. **`_migrate_add_fee_fields()`**: 为 `transactions` 补 `fee_locked`、为 `auto_invest_plans` 补 `fee_mode`（均走 ALTER；必须排在上面的表重建迁移之后，否则重建会丢列）
+16. **`_migrate_watchlist_revision()`**: 为 `watchlist` 补 `revision` 并回填版本 1
 
 > `index_history` 表通过 `init_db()` 中的 `CREATE TABLE IF NOT EXISTS` 创建，无需单独迁移函数（新表，无历史数据兼容问题）。`notifications` 表同理（P3 Phase 2 新表）。
 

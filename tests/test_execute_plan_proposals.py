@@ -290,6 +290,42 @@ class TestCreateExecutePlan:
         summary = result.data["summary"]
         assert summary["fee"] == 2.5
         assert summary["fee_source"] == "explicit"
+        assert summary["fee_locked"] is True
+
+    def test_plan_free_mode_skips_fee_fetch(self, temp_db, monkeypatch):
+        """计划 fee_mode=free：不抓费率，快照 fee=0 + plan_free + 锁定。"""
+        _fixed_now(monkeypatch)
+
+        def _boom(*args, **kwargs):
+            raise AssertionError("免手续费计划不应抓取费率")
+
+        monkeypatch.setattr(fetch_fund, "calc_purchase_fee", _boom)
+        plan_id = _make_plan()
+        db.update_auto_invest_plan(plan_id, fee_mode="free")
+        result = _create(_tx_principal(), _params(plan_id))
+        assert result.ok
+        summary = result.data["summary"]
+        assert summary["fee"] == 0.0
+        assert summary["fee_source"] == "plan_free"
+        assert summary["fee_source_label"] == "计划免手续费"
+        assert summary["fee_locked"] is True
+
+    def test_explicit_fee_overrides_plan_free_mode(self, temp_db, monkeypatch):
+        """显式 fee 优先级高于计划 fee_mode（一次性场景）。"""
+        _fixed_now(monkeypatch)
+
+        def _boom(*args, **kwargs):
+            raise AssertionError("显式 fee 不应抓取费率")
+
+        monkeypatch.setattr(fetch_fund, "calc_purchase_fee", _boom)
+        plan_id = _make_plan()
+        db.update_auto_invest_plan(plan_id, fee_mode="free")
+        result = _create(_tx_principal(), _params(plan_id, fee=1.2))
+        assert result.ok
+        summary = result.data["summary"]
+        assert summary["fee"] == 1.2
+        assert summary["fee_source"] == "explicit"
+        assert summary["fee_locked"] is True
 
     def test_fee_fetch_runs_outside_write_transaction(self, temp_db,
                                                        monkeypatch):
@@ -358,6 +394,30 @@ class TestApproveExecutePlan:
         created = _create(_tx_principal(), _params(plan_id))
         _approve(created.data["proposal_id"])
         assert bool(_transactions()[0]["is_t1"]) is True
+
+    def test_approve_free_plan_writes_locked_zero_fee(self, temp_db,
+                                                      monkeypatch):
+        """计划免收：审批写入 fee=0 且 fee_locked=1（防回填重算）。"""
+        _fixed_now(monkeypatch)
+        monkeypatch.setattr(fetch_fund, "calc_purchase_fee", _fee(1.5))
+        plan_id = _make_plan()
+        db.update_auto_invest_plan(plan_id, fee_mode="free")
+        created = _create(_tx_principal(), _params(plan_id))
+        approved = _approve(created.data["proposal_id"])
+        assert approved.code == "succeeded"
+        tx = _transactions()[0]
+        assert tx["fee"] == 0.0
+        assert bool(tx["fee_locked"]) is True
+
+    def test_approve_explicit_zero_fee_locks(self, temp_db, monkeypatch):
+        """显式 fee=0（一次性免收）审批后同样锁定。"""
+        _fixed_now(monkeypatch)
+        plan_id = _make_plan()
+        created = _create(_tx_principal(), _params(plan_id, fee=0))
+        _approve(created.data["proposal_id"])
+        tx = _transactions()[0]
+        assert tx["fee"] == 0.0
+        assert bool(tx["fee_locked"]) is True
 
     def test_plan_changed_before_approval_conflicts(self, temp_db, monkeypatch):
         _fixed_now(monkeypatch)

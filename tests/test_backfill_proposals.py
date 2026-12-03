@@ -66,10 +66,11 @@ def _backfill_principal() -> svc.Principal:
 
 def _make_buy_tx(*, date: str = "2026-01-05", amount: float = 1000.0,
                  is_t1: bool = False, fee: float = 0.0,
+                 fee_locked: bool = False,
                  fund_code: str = FUND_CODE) -> int:
     return db.add_transaction(Transaction(
         fund_code=fund_code, action="buy", date=date, amount=amount,
-        is_t1=is_t1, fee=fee))
+        is_t1=is_t1, fee=fee, fee_locked=fee_locked))
 
 
 def _make_sell_tx(*, date: str = "2026-01-05", shares: float = 100.0,
@@ -152,6 +153,28 @@ class TestCreateBackfill:
         # 买入：amount 已知 1000，fee=0 → shares = (1000-0)/1.5
         assert item["after"]["shares"] == round((1000.0 - 0.0) / 1.5, 2)
         assert item["nav_date"] == "2026-01-05"
+
+    def test_locked_fee_not_recalculated(self, temp_db, monkeypatch):
+        """fee_locked=1 的行：回填只补净值，不抓费率、保留 fee=0。"""
+        def _boom(*args, **kwargs):
+            raise AssertionError("已锁定手续费不应抓取费率")
+
+        monkeypatch.setattr(fetch_fund, "calc_purchase_fee", _boom)
+        tx_id = _make_buy_tx(fee_locked=True)
+        _add_nav(date="2026-01-05", nav=1.5)
+        result = _create(_backfill_principal(), _params(tx_id))
+        assert result.http_status == 201, result.data
+        item = result.data["summary"]["items"][0]
+        assert item["fee_source"] == "locked"
+        assert item["fee_source_label"] == "沿用已锁定手续费"
+        assert item["after"]["fee"] == 0
+        assert item["after"]["nav"] == 1.5
+        approved = _approve(result.data["proposal_id"])
+        assert approved.code == "succeeded"
+        row = _tx_row(tx_id)
+        assert row["nav"] == 1.5
+        assert row["fee"] == 0
+        assert row["fee_locked"] == 1
 
     def test_t1_uses_next_day_nav(self, temp_db, monkeypatch):
         monkeypatch.setattr(fetch_fund, "calc_purchase_fee", lambda code, amt:
@@ -462,6 +485,28 @@ class TestHttpGating:
             assert item["fee_source"] == "needs_fee"
             assert item["fee_pending"] is True
             assert item["after"]["nav"] == 1.5
+
+    def test_precheck_backfill_locked_fee_not_pending(self, client, temp_db,
+                                                      monkeypatch):
+        """fee_locked 行在预检里直接显示已锁定，不标记为待补手续费。"""
+        def _boom(*args, **kwargs):
+            raise AssertionError("锁定手续费不应触发抓取")
+
+        monkeypatch.setattr(fetch_fund, "calc_purchase_fee", _boom)
+        monkeypatch.setattr(fetch_fund, "calc_redemption_fee", _boom)
+        _add_nav(date="2026-01-05", nav=1.5)
+        buy_id = _make_buy_tx(fee_locked=True)
+        _plain, _info = agent_tokens.issue_token(
+            "agent", [agent_tokens.SCOPE_TRANSACTIONS_PROPOSE])
+        headers = {"Authorization": f"Bearer {_plain}"}
+        resp = client.post(PRECHECK_BACKFILL_PATH, headers=headers,
+                           json={"tx_ids": [buy_id]})
+        assert resp.status_code == 200, resp.text
+        item = resp.json()["data"]["items"][0]
+        assert item["backfillable"] is True
+        assert item["fee_source"] == "locked"
+        assert item["fee_pending"] is False
+        assert item["after"]["fee"] == 0
 
     def test_precheck_backfill_lists_candidates(self, client, temp_db,
                                                  monkeypatch):

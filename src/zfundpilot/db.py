@@ -349,6 +349,7 @@ def init_db() -> None:
     _migrate_add_purchase_status()
     _migrate_add_risk_level()
     _migrate_add_transaction_source()
+    _migrate_add_fee_fields()
     _migrate_watchlist_revision()
 
 
@@ -411,6 +412,36 @@ def _migrate_add_transaction_source() -> None:
         if "source" not in cols:
             conn.execute(
                 "ALTER TABLE transactions ADD COLUMN source TEXT DEFAULT ''"
+            )
+
+
+def _migrate_add_fee_fields() -> None:
+    """补充手续费相关列（旧库升级）。幂等。
+
+    - ``auto_invest_plans.fee_mode``：计划级手续费策略，``auto``（默认，按
+      公开费率计算）/ ``free``（免手续费，定投卡券场景，执行时不抓费率）。
+    - ``transactions.fee_locked``：手续费已锁定标记。免收或显式指定 fee 的
+      流水置 1，净值回填时不得重算（否则 ``if not tx.fee`` 会把免收的 0
+      改回公开费率）。
+
+    两列都只通过 ALTER 添加，不写进基础建表语句：``_migrate_auto_invest_plans_check``
+    与 ``_migrate_relax_transactions_schema`` 会用 ``INSERT ... SELECT *``
+    重建表，基础建表多出的列会让列数不匹配（全新库初始化也会跑一次重建）。
+    本函数必须排在这两个重建迁移之后。
+    """
+    with get_connection() as conn:
+        tx_cols = {r["name"] for r in
+                   conn.execute("PRAGMA table_info(transactions)").fetchall()}
+        if tx_cols and "fee_locked" not in tx_cols:
+            conn.execute(
+                "ALTER TABLE transactions ADD COLUMN fee_locked INTEGER NOT NULL DEFAULT 0"
+            )
+        plan_cols = {r["name"] for r in
+                     conn.execute("PRAGMA table_info(auto_invest_plans)").fetchall()}
+        if plan_cols and "fee_mode" not in plan_cols:
+            conn.execute(
+                "ALTER TABLE auto_invest_plans "
+                "ADD COLUMN fee_mode TEXT NOT NULL DEFAULT 'auto'"
             )
 
 
@@ -1010,12 +1041,12 @@ def insert_transaction(conn: sqlite3.Connection, tx: Transaction) -> int:
     """在调用方事务内插入一笔流水，返回 id；调用方负责 normalize 与提交。"""
     cur = conn.execute(
         """
-        INSERT INTO transactions(fund_code,action,date,amount,shares,nav,fee,channel,note,is_t1,conversion_id,source)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+        INSERT INTO transactions(fund_code,action,date,amount,shares,nav,fee,channel,note,is_t1,fee_locked,conversion_id,source)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
         """,
         (tx.fund_code.strip(), tx.action, tx.date, tx.amount, tx.shares,
          tx.nav, tx.fee, tx.channel, tx.note, int(tx.is_t1),
-         tx.conversion_id, tx.source),
+         int(tx.fee_locked), tx.conversion_id, tx.source),
     )
     return int(cur.lastrowid)
 
@@ -1892,14 +1923,15 @@ def add_auto_invest_plan(fund_code: str, amount: float, cadence: str,
                           day_of_week: int | None = None,
                           day_of_month: int | None = None,
                           channel: str = "", note: str = "定投",
-                          next_run: str | None = None) -> int:
+                          next_run: str | None = None,
+                          fee_mode: str = "auto") -> int:
     with get_connection() as conn:
         cur = conn.execute(
             """INSERT INTO auto_invest_plans
-               (fund_code,amount,cadence,day_of_week,day_of_month,channel,note,next_run)
-               VALUES(?,?,?,?,?,?,?,?)""",
+               (fund_code,amount,cadence,day_of_week,day_of_month,channel,note,next_run,fee_mode)
+               VALUES(?,?,?,?,?,?,?,?,?)""",
             (fund_code.strip(), amount, cadence, day_of_week, day_of_month,
-             channel, note, next_run),
+             channel, note, next_run, fee_mode),
         )
         return int(cur.lastrowid)
 
@@ -1917,6 +1949,7 @@ def update_auto_invest_plan(plan_id: int, **kwargs) -> None:
     allowed = {
         "fund_code", "amount", "cadence", "day_of_week", "day_of_month",
         "channel", "note", "enabled", "next_run", "last_run", "last_tx_id",
+        "fee_mode",
     }
     updates = {k: v for k, v in kwargs.items() if k in allowed}
     if not updates:
@@ -1986,16 +2019,16 @@ def add_auto_invest_plan_conn(
         day_of_month: int | None = None,
         channel: str = "", note: str = "定投",
         next_run: str | None = None,
-        enabled: int = 1) -> int:
+        enabled: int = 1, fee_mode: str = "auto") -> int:
     """事务内插入定投计划；``enabled`` 显式传入（默认 1 兼容 web 路径，
     F5 ``create_plan`` 提案传 0 保证「默认不启用」）。"""
     cur = conn.execute(
         """INSERT INTO auto_invest_plans
            (fund_code,amount,cadence,day_of_week,day_of_month,channel,
-            note,enabled,next_run)
-           VALUES(?,?,?,?,?,?,?,?,?)""",
+            note,enabled,next_run,fee_mode)
+           VALUES(?,?,?,?,?,?,?,?,?,?)""",
         (fund_code.strip(), amount, cadence, day_of_week, day_of_month,
-         channel, note, enabled, next_run),
+         channel, note, enabled, next_run, fee_mode),
     )
     return int(cur.lastrowid)
 
@@ -2006,6 +2039,7 @@ def update_auto_invest_plan_conn(
     allowed = {
         "fund_code", "amount", "cadence", "day_of_week", "day_of_month",
         "channel", "note", "enabled", "next_run", "last_run", "last_tx_id",
+        "fee_mode",
     }
     updates = {k: v for k, v in kwargs.items() if k in allowed}
     if not updates:

@@ -626,7 +626,8 @@ async def create_operation_proposal(
       - "create_plan": create an auto-invest (DCA) plan. New plans are always
         created disabled; the scheduler never runs them until an admin
         approves a separate toggle_plan proposal. Plan operations never write
-        transactions.
+        transactions. fee_mode selects the fee policy: "auto" (public
+        purchase fee rate, default) or "free" (waived, e.g. a DCA coupon).
       - "update_plan": modify plan config fields (partial patch). Requires
         plan_id and its current row_digest (from list_auto_invest_plans).
         Explicit null clears day_of_week/day_of_month; the merged config is
@@ -667,8 +668,10 @@ async def create_operation_proposal(
         last_run/last_tx_id without recomputing next_run or triggering the
         scheduler. Purchasability is checked strictly at creation and approval;
         fee/NAV are snapshotted at creation, so approval never touches the
-        network. Repeated execution for the same plan and trade_date is
-        rejected.
+        network. An explicit fee (including 0) or a plan whose fee_mode is
+        "free" sets fee_locked on the transaction so NAV backfill never
+        recomputes the fee. Repeated execution for the same plan and
+        trade_date is rejected.
 
     Args:
         operation_type: "add_transaction", "update_transaction",
@@ -703,8 +706,9 @@ async def create_operation_proposal(
             For create_plan: fund_code, amount (>0), cadence (daily/week/
             biweek/month), day_of_week (0-6, 0=Monday; required for week/
             biweek, forbidden otherwise), day_of_month (1-31; required for
-            month, forbidden otherwise), optional channel/note. enabled,
-            next_run, last_run and last_tx_id are rejected.
+            month, forbidden otherwise), optional channel/note/fee_mode
+            (auto/free, default auto). enabled, next_run, last_run and
+            last_tx_id are rejected.
             For update_plan: plan_id, expected_digest (the row_digest from
             list_auto_invest_plans), plus any subset of the create_plan
             config fields to change.

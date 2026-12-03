@@ -194,6 +194,99 @@ def test_init_db_risk_level_idempotent():
             assert "risk_level" in cols
 
 
+_LEGACY_FEE_SCHEMA = """
+    DROP TABLE transactions;
+    CREATE TABLE transactions (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        fund_code  TEXT NOT NULL,
+        action     TEXT NOT NULL CHECK(action IN ('buy', 'sell')),
+        date       TEXT NOT NULL,
+        amount     REAL NOT NULL,
+        shares     REAL NOT NULL,
+        nav        REAL,
+        fee        REAL DEFAULT 0,
+        channel    TEXT DEFAULT '',
+        note       TEXT DEFAULT '',
+        is_t1      INTEGER DEFAULT 0,
+        created_at TEXT DEFAULT (datetime('now','localtime'))
+    );
+    INSERT INTO transactions(fund_code, action, date, amount, shares)
+        VALUES('001', 'buy', '2026-01-05', 1000, 500);
+    DROP TABLE auto_invest_plans;
+    CREATE TABLE auto_invest_plans (
+        id           INTEGER PRIMARY KEY AUTOINCREMENT,
+        fund_code    TEXT NOT NULL,
+        amount       REAL NOT NULL,
+        cadence      TEXT NOT NULL,
+        day_of_week  INTEGER,
+        day_of_month INTEGER,
+        channel      TEXT DEFAULT '',
+        note         TEXT DEFAULT '定投',
+        enabled      INTEGER DEFAULT 1,
+        next_run     TEXT,
+        last_run     TEXT,
+        last_tx_id   INTEGER,
+        created_at   TEXT DEFAULT (datetime('now','localtime')),
+        updated_at   TEXT DEFAULT (datetime('now','localtime'))
+    );
+    INSERT INTO auto_invest_plans(fund_code, amount, cadence, note, next_run)
+        VALUES('001', 500, 'week', '定投', '2026-01-12');
+"""
+
+
+def test_init_db_upgrades_legacy_fee_columns_after_rebuild():
+    """旧库升级：表重建迁移（INSERT ... SELECT *）先跑，ALTER 新列后跑。
+
+    回归保护：若把 fee_mode/fee_locked 写进基础建表或把 ALTER 排到重建之前，
+    旧库升级会因列数不匹配或重建覆盖丢列而失败。
+    """
+    with TemporaryDirectory() as d:
+        with patch.object(config, "DB_PATH", _tmp_db_path(d)):
+            db.init_db()
+            with db.get_connection() as conn:
+                conn.executescript(_LEGACY_FEE_SCHEMA)
+            db.init_db()  # 模拟旧库升级到当前版本
+            with db.get_connection() as conn:
+                tx_cols = {r["name"] for r in
+                           conn.execute("PRAGMA table_info(transactions)")}
+                plan_cols = {r["name"] for r in
+                             conn.execute("PRAGMA table_info(auto_invest_plans)")}
+                tx = conn.execute("SELECT * FROM transactions").fetchone()
+                plan = conn.execute(
+                    "SELECT * FROM auto_invest_plans").fetchone()
+            assert "fee_locked" in tx_cols
+            assert tx["fee_locked"] == 0
+            assert tx["amount"] == 1000
+            assert "fee_mode" in plan_cols
+            assert plan["fee_mode"] == "auto"
+            assert plan["next_run"] == "2026-01-12"
+
+
+def test_init_db_fee_fields_idempotent_preserves_values():
+    """重复 init_db 不重置已经写入的 fee_mode / fee_locked。"""
+    from zfundpilot.models import Transaction
+
+    with TemporaryDirectory() as d:
+        with patch.object(config, "DB_PATH", _tmp_db_path(d)):
+            db.init_db()
+            pid = db.add_auto_invest_plan(
+                fund_code="001", amount=100, cadence="week",
+                fee_mode="free")
+            tx_id = db.add_transaction(Transaction(
+                fund_code="001", action="buy", date="2026-01-05",
+                amount=1000, fee=0.0, fee_locked=True))
+            db.init_db()
+            db.init_db()
+            plan = db.get_auto_invest_plan(pid)
+            with db.get_connection() as conn:
+                tx = conn.execute(
+                    "SELECT fee_locked FROM transactions WHERE id=?",
+                    (tx_id,)).fetchone()
+            assert plan is not None
+            assert plan["fee_mode"] == "free"
+            assert tx["fee_locked"] == 1
+
+
 def test_trade_calendar_roundtrip():
     """交易日历 upsert + is_trading_day 三态（空表/范围内/超范围）。"""
     with TemporaryDirectory() as d:

@@ -24,6 +24,13 @@ from .us_calendar import is_us_market_holiday, is_us_trading_day
 logger = logging.getLogger(__name__)
 CADENCES = ("daily", "week", "biweek", "month")
 
+# 计划级手续费策略：
+#   auto —— 按基金公开申购费率分档计算（历史行为，默认）
+#   free —— 免手续费（定投卡券场景）：fee 固定 0、执行时不抓费率，
+#           并给流水打 fee_locked=1 防止净值回填重算。
+FEE_MODES = ("auto", "free")
+DEFAULT_FEE_MODE = "auto"
+
 # ak.fund_purchase_em 的「申购状态」中不可定投的取值
 _SUSPENDED_STATUSES = ("暂停申购", "封闭期")
 
@@ -307,6 +314,7 @@ def plan_row_digest(row: dict | sqlite3.Row) -> str:
         "channel": row.get("channel") or "",
         "note": row.get("note") or "",
         "enabled": 1 if row.get("enabled") else 0,
+        "fee_mode": row.get("fee_mode") or DEFAULT_FEE_MODE,
     }
     canonical = json.dumps(
         payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
@@ -375,8 +383,14 @@ def execute_plan(plan: dict, manual: bool = False, *,
                     "date": today,
                 }
 
-        fee_result = fetch_fund.calc_purchase_fee(fund_code, amount)
-        fee = fee_result.fee
+        fee_mode = fresh.get("fee_mode") or DEFAULT_FEE_MODE
+        if fee_mode == "free":
+            # 免手续费（定投卡券）：不抓费率，锁定 fee=0 供净值回填跳过重算。
+            fee = 0.0
+            fee_locked = True
+        else:
+            fee = fetch_fund.calc_purchase_fee(fund_code, amount).fee
+            fee_locked = False
 
         tx = Transaction(
             fund_code=fund_code,
@@ -386,6 +400,7 @@ def execute_plan(plan: dict, manual: bool = False, *,
             shares=None,
             nav=None,
             fee=fee,
+            fee_locked=fee_locked,
             channel=channel,
             note=note,
             is_t1=is_after_three,
@@ -421,6 +436,7 @@ def execute_plan(plan: dict, manual: bool = False, *,
             "fund_code": fund_code,
             "amount": amount,
             "fee": fee,
+            "fee_locked": fee_locked,
             "date": today,
             "after_three": is_after_three,
             "warnings": warnings,

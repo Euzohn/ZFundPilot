@@ -7,6 +7,7 @@
 ## [Unreleased]
 
 ### Added
+- 定投计划新增**计划级手续费策略** `fee_mode`：`auto`（默认，按基金公开申购费率计算）/ `free`（免手续费，定投卡券场景）。网页新建/编辑定投弹窗可选，计划卡片对免手续费计划显示徽标；Agent `create_plan`/`update_plan` 同步支持 `fee_mode`，`list_auto_invest_plans` 返回该字段并纳入计划 `row_digest`（上线后旧待审计划提案会一次性 `409 target_changed`）。`free` 计划在调度器/网页手动/`execute_plan` 执行时 `fee=0` 且不抓费率，并给流水打 `fee_locked=1`；`execute_plan` 的显式 `fee`（含 0）同样锁定，净值回填与 T+1 重算均跳过硬锁定的手续费，修复「免收的 0 被晚间盘后回填改回公开费率」的隐藏问题。`transactions` 新增 `fee_locked`、`auto_invest_plans` 新增 `fee_mode`（独立 ALTER 迁移，排在表重建迁移之后）。新增后端 19 例、前端 3 例，后端全量 1875、前端 283，ruff/tsc 干净；DATABASE/AGENT_API 中英/CONTEXT/README 中英同步。无依赖变更
 - 新增 2 个只读 Agent/MCP 工具（34→36，只读 27→29，不新增 scope）：**① `get_fund_insights`**（`GET /api/agent/tools/funds/{code}/insights`，复用 `funds:read`）——基金深度档案一次聚合持仓（重仓股+资产配置）、同类排名走势、经理/规模/费率三分区，复用网页基金详情三条读路径（各自 1h TTL 缓存），不暴露强制刷新；分区独立携带 ok/message/code，单区失败只降级该区（顶层 degraded），不抛 500；`ranking_limit` 1–1000（默认 120）截取最近排名点并给 total_points；未收录基金 404 not_found、非 6 位代码 400；限流 20 次/分钟（与行业敞口同档）。**② `list_notifications`**（`GET /api/agent/tools/notifications`，复用 `health:read`）——统一站内通知只读列表（P3 决策 D5 落地），status（unread/read/dismissed）与 source_type 六类白名单过滤 + 分页，标题为 title_code+title_params 结构化码；标记已读/忽略仍仅限网页，Agent 不写通知状态。MCP 同步暴露（只读注解）。HTTP 测试 +3、MCP +2、能力契约 34→36，后端全量 1856、ruff 干净（前端零改动）；AGENT_API 中英（scope 表/限流/能力表/§5.27–5.28/MCP 清单/变更记录）+ README 中英同步。无依赖变更
 
 ### Changed

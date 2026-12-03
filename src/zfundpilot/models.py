@@ -81,6 +81,7 @@ class Transaction:
     channel: str = ""                 # 购买渠道
     note: str = ""
     is_t1: bool = False              # T+1 确认（15:00 后下单，按次日净值确认）
+    fee_locked: bool = False         # 手续费已锁定（免收/显式指定）：回填净值时不得重算 fee
     conversion_id: str = ""          # 基金转换链接 ID（卖出腿 + 买入腿共享同一 UUID）
     source: str = ""                 # 来源标识（"agent" = Agent 可信直记；空串 = 网页/CSV/提案）
     id: int | None = None
@@ -140,6 +141,8 @@ class Transaction:
         kwargs = {k: v for k, v in data.items() if k in known}
         if "is_t1" in kwargs:
             kwargs["is_t1"] = bool(kwargs["is_t1"])
+        if "fee_locked" in kwargs:
+            kwargs["fee_locked"] = bool(kwargs["fee_locked"])
         return cls(**kwargs)
 
 

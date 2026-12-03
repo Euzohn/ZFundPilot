@@ -191,6 +191,30 @@ class TestBackfillT1:
             mock_ff.calc_purchase_fee.assert_not_called()
 
 
+    def test_locked_zero_fee_not_recalculated(self):
+        """fee_locked=1 的免收流水：回填净值但不重算手续费。"""
+        tx = Transaction(
+            id=1, fund_code="001", action=ACTION_BUY, date="2025-01-15",
+            amount=1000, fee=0.0, fee_locked=True, is_t1=False,
+        )
+
+        with patch("zfundpilot.analysis.db") as mock_db, \
+             patch("zfundpilot.analysis.fetch_fund") as mock_ff:
+            mock_db.get_transactions_without_nav.return_value = [tx]
+            mock_db.get_navs_on_or_after_batch.return_value = {
+                ("001", "2025-01-15"): {"nav": 1.0},
+            }
+
+            updated = backfill_transaction_navs()
+
+            assert len(updated) == 1
+            assert updated[0]["fee"] == 0.0
+            assert tx.fee == 0.0
+            # shares = (1000 - 0) / 1.0 = 1000
+            assert tx.shares == 1000.0
+            mock_ff.calc_purchase_fee.assert_not_called()
+
+
 class TestRecalculateT1:
     """验证 recalculate_t1_transactions 修复历史错误回填。"""
 
@@ -238,6 +262,32 @@ class TestRecalculateT1:
             updated_tx = call_args[0][0]
             assert updated_tx.nav == 1.5
             assert updated_tx.shares == round((1000 - 0) / 1.5, 2)  # 666.67
+
+    def test_locked_zero_fee_kept_when_fixing_nav(self):
+        """fee_locked=1：修复净值时不重算免收的 0 手续费。"""
+        row = self._make_row({
+            "id": 1, "fund_code": "001", "action": "buy", "date": "2025-01-15",
+            "amount": 1000, "shares": 1000.0, "nav": 1.0, "fee": 0,
+            "fee_locked": 1, "channel": "", "note": "定投", "is_t1": 1,
+        })
+
+        with patch("zfundpilot.analysis.db") as mock_db, \
+             patch("zfundpilot.analysis.fetch_fund") as mock_ff:
+            mock_conn = MagicMock()
+            mock_conn.execute.return_value.fetchall.return_value = [row]
+            mock_db.get_connection.return_value.__enter__ = MagicMock(return_value=mock_conn)
+            mock_db.get_connection.return_value.__exit__ = MagicMock(return_value=None)
+
+            mock_db.get_nav_on_date.return_value = {"nav": 1.0}
+            mock_db.get_nav_on_or_after.return_value = {"nav": 1.5}
+            mock_db.update_transaction = MagicMock()
+            mock_ff.calc_purchase_fee.return_value = MagicMock(fee=5.0)
+
+            fixed = recalculate_t1_transactions()
+
+            assert len(fixed) == 1
+            assert fixed[0]["new_fee"] == 0
+            mock_ff.calc_purchase_fee.assert_not_called()
 
     def test_skips_already_correct_t1(self):
         """T+1 交易已使用次日净值，不应被修复。"""

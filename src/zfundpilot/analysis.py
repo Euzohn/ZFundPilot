@@ -858,7 +858,7 @@ def backfill_transaction_navs() -> list[dict[str, Any]]:
         if not nav_point:
             continue
         tx.nav = float(nav_point["nav"])
-        if not tx.fee:
+        if not tx.fee and not tx.fee_locked:
             if tx.action == "buy" and tx.amount:
                 tx.fee = fetch_fund.calc_purchase_fee(tx.fund_code, tx.amount).fee
             elif tx.action == "sell" and tx.shares:
@@ -935,7 +935,7 @@ def recalculate_t1_transactions() -> list[dict[str, Any]]:
             tx.amount = None  # 卖出：用 shares*nav-fee 重算金额
         elif tx.action == "reinvest":
             tx.amount = None  # 再投资：用 shares*nav 重算金额
-        if not tx.fee:
+        if not tx.fee and not tx.fee_locked:
             if tx.action == "buy" and tx.amount:
                 tx.fee = fetch_fund.calc_purchase_fee(tx.fund_code, tx.amount).fee
             elif tx.action == "sell" and tx.shares:

@@ -28,6 +28,8 @@ const mocks = vi.hoisted(() => ({
   exportCsv: vi.fn(),
   downloadTemplate: vi.fn(),
   getAutoInvestPlans: vi.fn(),
+  createAutoInvestPlan: vi.fn(),
+  updateAutoInvestPlan: vi.fn(),
   executeAutoInvestPlan: vi.fn(),
 }))
 
@@ -114,6 +116,8 @@ beforeEach(() => {
   mocks.exportCsv.mockResolvedValue(undefined)
   mocks.downloadTemplate.mockResolvedValue(undefined)
   mocks.getAutoInvestPlans.mockResolvedValue([plan()])
+  mocks.createAutoInvestPlan.mockResolvedValue({ id: 2 })
+  mocks.updateAutoInvestPlan.mockResolvedValue({ ok: true })
   mocks.executeAutoInvestPlan.mockResolvedValue({ tx_id: 7, warnings: [] })
 })
 
@@ -248,6 +252,44 @@ describe("定投立即执行成功提示（P3 手动执行透明化）", () => {
 
     await waitFor(() => expect(toastMocks.success).toHaveBeenCalledWith(
       "定投执行成功，交易 ID: 7 下次定时：2026-11-23（不受本次执行影响）",
+    ))
+  })
+})
+
+describe("定投手续费策略", () => {
+  it("免手续费计划的卡片显示免手续费标记", async () => {
+    mocks.getAutoInvestPlans.mockResolvedValue([plan({ fee_mode: "free" })])
+    renderPage("/transactions?tab=auto-invest")
+
+    expect(await screen.findByText("免手续费")).toBeInTheDocument()
+  })
+
+  it("编辑免手续费计划时回显 free，保存按 fee_mode=free 提交", async () => {
+    mocks.getAutoInvestPlans.mockResolvedValue([plan({ fee_mode: "free" })])
+    renderPage("/transactions?tab=auto-invest")
+
+    const editBtn = await screen.findByRole("button", { name: "编辑" })
+    fireEvent.click(editBtn)
+    // 下拉当前显示「免手续费（定投卡券）」，说明回显为 free
+    expect(await screen.findByDisplayValue("免手续费（定投卡券）")).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "保存" }))
+    await waitFor(() => expect(mocks.updateAutoInvestPlan).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ fee_mode: "free" }),
+    ))
+  })
+
+  it("新建计划默认按自动费率提交", async () => {
+    renderPage("/transactions?tab=auto-invest")
+
+    fireEvent.click(await screen.findByRole("button", { name: "新建定投" }))
+    fireEvent.change(screen.getByPlaceholderText("如 011612"), { target: { value: "000001" } })
+    fireEvent.change(screen.getByPlaceholderText("1000"), { target: { value: "500" } })
+    fireEvent.click(screen.getByRole("button", { name: "保存" }))
+
+    await waitFor(() => expect(mocks.createAutoInvestPlan).toHaveBeenCalledWith(
+      expect.objectContaining({ fee_mode: "auto" }),
     ))
   })
 })

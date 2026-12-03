@@ -216,7 +216,7 @@ export default function Layout() {
       <div className="grain-overlay" aria-hidden="true" />
 
       {/* Mobile top bar */}
-      <header className="fixed inset-x-0 top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-background px-4 md:hidden">
+      <header className="page-header-glass fixed inset-x-0 top-0 z-30 flex h-14 items-center gap-3 px-4 md:hidden">
         <button
           onClick={() => setMobileOpen(true)}
           className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98]"
@@ -236,7 +236,7 @@ export default function Layout() {
       {/* Desktop sidebar */}
       <aside
         className={cn(
-          "hidden md:flex flex-col border-r border-border bg-card text-card-foreground transition-all duration-300",
+          "hidden md:flex flex-col sidebar-glass text-card-foreground transition-all duration-300",
           collapsed ? "w-16" : "w-60",
         )}
       >
@@ -314,7 +314,7 @@ export default function Layout() {
         aria-modal="true"
         aria-label={t.nav.menu}
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-border bg-card text-card-foreground transition-transform duration-300 md:hidden",
+          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col sidebar-glass text-card-foreground transition-transform duration-300 md:hidden",
           mobileOpen ? "translate-x-0" : "-translate-x-full",
         )}
       >

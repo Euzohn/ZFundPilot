@@ -337,6 +337,79 @@ html, body {
 }
 .la-typing-zg { animation:la-typing-zg 2s ease-in-out infinite; }
 
+/* ── 吸顶页面标题栏：磨砂 / 液态玻璃 ── */
+.page-header-glass {
+  background-color: hsl(var(--background) / 0.6);
+  background-image: linear-gradient(
+    to bottom,
+    hsl(0 0% 100% / 0.1),
+    hsl(0 0% 100% / 0) 55%
+  );
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border-bottom: 1px solid hsl(var(--border) / 0.35);
+  box-shadow:
+    inset 0 1px 0 0 hsl(0 0% 100% / 0.14),
+    0 12px 32px -28px hsl(var(--foreground) / 0.45);
+}
+
+.dark .page-header-glass {
+  background-color: hsl(var(--background) / 0.55);
+  background-image: linear-gradient(
+    to bottom,
+    hsl(0 0% 100% / 0.06),
+    hsl(0 0% 100% / 0) 55%
+  );
+  box-shadow:
+    inset 0 1px 0 0 hsl(0 0% 100% / 0.07),
+    0 16px 36px -28px hsl(0 0% 0% / 0.9);
+}
+
+/* 不支持背景模糊时退回接近不透明，保证标题可读性 */
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .page-header-glass {
+    background-color: hsl(var(--background) / 0.96);
+    background-image: none;
+  }
+}
+
+/* ── 侧边栏：半透明玻璃质感 ── */
+.sidebar-glass {
+  background-color: hsl(var(--card) / 0.72);
+  background-image: linear-gradient(
+    180deg,
+    hsl(0 0% 100% / 0.06) 0%,
+    hsl(0 0% 100% / 0) 30%,
+    hsl(0 0% 0% / 0.03) 100%
+  );
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+  border-right: 1px solid hsl(var(--border) / 0.45);
+  box-shadow:
+    inset -1px 0 0 hsl(0 0% 100% / 0.05),
+    16px 0 48px -40px hsl(var(--foreground) / 0.5);
+}
+
+.dark .sidebar-glass {
+  background-color: hsl(var(--card) / 0.62);
+  background-image: linear-gradient(
+    180deg,
+    hsl(0 0% 100% / 0.05) 0%,
+    hsl(0 0% 100% / 0) 30%,
+    hsl(0 0% 0% / 0.06) 100%
+  );
+  box-shadow:
+    inset -1px 0 0 hsl(0 0% 100% / 0.06),
+    16px 0 48px -40px hsl(0 0% 0% / 0.9);
+}
+
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .sidebar-glass {
+    background-color: hsl(var(--card) / 0.97);
+    background-image: none;
+  }
+}
+
 /* ── 背景噪点叠加层 ── */
 .grain-overlay {
   position: fixed;

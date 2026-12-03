@@ -29,8 +29,8 @@ export default function PageHeader({
         "flex items-start justify-between gap-4",
         sticky && [
           // 抵消 Layout 内容区上下内边距，让标题栏在滚动时贴住顶栏且背景满宽
-          "sticky top-14 z-30 -mx-4 -mt-4 border-b border-border/50 bg-background/95 px-4 pb-3 pt-4",
-          "backdrop-blur-md md:top-0 md:-mx-8 md:-mt-6 md:px-8 md:pb-4 md:pt-6",
+          "sticky top-14 z-30 -mx-4 -mt-4 px-4 pb-3 pt-4 page-header-glass",
+          "md:top-0 md:-mx-8 md:-mt-6 md:px-8 md:pb-4 md:pt-6",
         ],
         className,
       )}

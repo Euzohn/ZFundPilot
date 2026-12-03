@@ -203,7 +203,7 @@ export default function FundDetail() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="sticky top-14 z-30 -mx-4 -mt-4 flex items-center gap-3 flex-wrap border-b border-border/50 bg-background/95 px-4 pb-3 pt-4 backdrop-blur-md md:top-0 md:-mx-8 md:-mt-6 md:px-8 md:pb-4 md:pt-6">
+      <div className="sticky top-14 z-30 -mx-4 -mt-4 flex items-center gap-3 flex-wrap px-4 pb-3 pt-4 page-header-glass md:top-0 md:-mx-8 md:-mt-6 md:px-8 md:pb-4 md:pt-6">
         <Button variant="ghost" size="icon" onClick={() => navigate("/positions")} title={t.common.back} className="shrink-0">
           <ArrowLeft className="h-5 w-5" />
         </Button>

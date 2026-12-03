@@ -581,7 +581,7 @@ cd frontend && npx tsc --noEmit   # 前端类型检查
 
 ### [Unreleased]
 
-- style: 页面标题栏（`PageHeader`，图标 + 名称）改为吸顶——移动端固定在 `h-14` 顶栏下方（`top-14`）、桌面固定视口顶部（`md:top-0`），负外边距抵消 Layout 内容区 padding 实现满宽背景，`bg-background/95 + backdrop-blur` 避免内容透出；基金详情页自定义头部（返回 + 基金名 + 标签）同步吸顶，内部 `PageHeader` 传 `sticky={false}`。新增 `PageHeader.test.tsx` 2 例，前端全量 285，tsc 干净；无依赖变更
+- style: 页面标题栏（`PageHeader`，图标 + 名称）改为吸顶——移动端固定在 `h-14` 顶栏下方（`top-14`）、桌面固定视口顶部（`md:top-0`），负外边距抵消 Layout 内容区 padding 实现满宽背景；`.page-header-glass` 提供磨砂 / 液态玻璃质感（半透明底色 + `backdrop-filter: blur(24px) saturate(180%)` + 顶部高光与柔和投影，`@supports` 不支持时退回接近不透明保证可读性）。基金详情页自定义头部（返回 + 基金名 + 标签）同步吸顶，内部 `PageHeader` 传 `sticky={false}`；侧边栏 `.sidebar-glass` 同步玻璃化（半透明卡片 + 渐变高光 + 内高光/投影；桌面并排布局背后无内容可模糊，主要体现为分层质感，移动抽屉浮于内容上可见毛玻璃）。新增 `PageHeader.test.tsx` 2 例，前端全量 285，tsc 干净；无依赖变更
 
 - feat: 定投计划新增**计划级手续费策略** `fee_mode`（`auto` 按公开申购费率 / `free` 免手续费·定投卡券）——网页定投弹窗可选、计划卡片显示免手续费徽标；Agent `create_plan`/`update_plan` 支持 `fee_mode`，`list_auto_invest_plans` 返回该字段并纳入计划 `row_digest`（旧待审计划提案上线后一次性 `409 target_changed`）。`free` 计划执行（调度器/网页/`execute_plan`）`fee=0` 且不抓费率；`execute_plan` 显式 `fee`（含 0）与 `free` 计划均给流水打 `fee_locked=1`，`backfill_transaction_navs`/`recalculate_t1_transactions` 跳过锁定手续费，修复免收 0 被晚间净值回填改回公开费率的问题。新增列 `transactions.fee_locked`/`auto_invest_plans.fee_mode` 走独立 ALTER 并排在表重建迁移之后。新增后端 19 例、前端 3 例，全量 1875/283，ruff/tsc 干净；DATABASE/AGENT_API 中英/CONTEXT/README 中英同步。无依赖变更
 

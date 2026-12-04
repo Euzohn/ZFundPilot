@@ -154,7 +154,7 @@ async def _lifespan(app: FastAPI):
 
 app = FastAPI(
     title="ZFundPilot API",
-    version="0.29.0",
+    version="0.30.0",
     lifespan=_lifespan,
     openapi_tags=[
         {

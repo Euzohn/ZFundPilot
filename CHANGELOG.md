@@ -4,7 +4,7 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-## [Unreleased]
+## [0.30.0] - 2026-12-04
 
 ### Added
 - 定投计划新增**计划级手续费策略** `fee_mode`：`auto`（默认，按基金公开申购费率计算）/ `free`（免手续费，定投卡券场景）。网页新建/编辑定投弹窗可选，计划卡片对免手续费计划显示徽标；Agent `create_plan`/`update_plan` 同步支持 `fee_mode`，`list_auto_invest_plans` 返回该字段并纳入计划 `row_digest`（上线后旧待审计划提案会一次性 `409 target_changed`）。`free` 计划在调度器/网页手动/`execute_plan` 执行时 `fee=0` 且不抓费率，并给流水打 `fee_locked=1`；`execute_plan` 的显式 `fee`（含 0）同样锁定，净值回填与 T+1 重算均跳过硬锁定的手续费，修复「免收的 0 被晚间盘后回填改回公开费率」的隐藏问题。`transactions` 新增 `fee_locked`、`auto_invest_plans` 新增 `fee_mode`（独立 ALTER 迁移，排在表重建迁移之后）。新增后端 19 例、前端 3 例，后端全量 1875、前端 283，ruff/tsc 干净；DATABASE/AGENT_API 中英/CONTEXT/README 中英同步。无依赖变更

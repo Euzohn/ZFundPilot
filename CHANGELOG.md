@@ -17,6 +17,9 @@
 - 页面标题栏（图标 + 名称，如「组合总览」「持仓明细」）改为吸顶：滚动长列表时固定在移动端顶栏下方 / 桌面视口顶部，采用磨砂 / 液态玻璃质感（半透明底色 + 背景模糊与饱和度增强 + 顶部高光与柔和投影，不支持 `backdrop-filter` 时自动退回接近不透明），避免滚到下方后失去页面上下文；基金详情页的自定义头部（返回按钮 + 基金名 + 标签）同步吸顶；桌面/移动侧边栏也改为半透明玻璃质感（半透明卡片 + 渐变高光 + 内高光/投影，移动抽屉浮于内容之上可见毛玻璃）。新增前端 2 例，前端全量 285，tsc 干净；无依赖变更
 - Dockerfile apt 层换阿里云 Debian 镜像（`sed` 替换 `debian.sources` 中 `deb.debian.org` → `mirrors.aliyun.com`，debian 与 debian-security 条目一并覆盖）：此前 npm/pip 均有国内镜像唯独 apt 走官方源，国内服务器冷重建时 apt 层实测 1002 秒（v0.29.0 部署撞上基础镜像 digest 更新/构建缓存被 prune 挤出致全层重建）；换源后该层降至秒级。仅构建加速，运行时行为零变化；DEPLOY.md 镜像说明同步
 
+### Fixed
+- 修复移动端吸顶标题栏与顶部导航栏之间露出空隙、滚动内容从空隙透出的问题：移动端顶栏从 `fixed` 覆盖改为随布局流（根容器 `flex-col md:flex-row` + 顶栏 `h-14 shrink-0`，主滚动容器去掉 `pt-14`），`PageHeader` 与基金详情自定义头部吸顶偏移统一改为 `top-0`，`.sticky-below-header` 的 `top` 由 `calc(3.5rem + var(--page-header-height))` 改为 `var(--page-header-height)`。根因：主滚动容器自带 `padding-top: 3.5rem` 时，吸顶元素实际停在 padding + top 的位置（Chrome 无头实测改前偏移 112px = 56 padding + 56 top，改后为 0）。纯前端布局调整，无依赖变更
+
 ## [0.29.0] - 2026-11-29
 
 ### Added

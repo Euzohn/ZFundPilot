@@ -7,8 +7,8 @@ describe("PageHeader", () => {
     const { container } = render(<PageHeader title="组合总览" />)
     const root = container.firstElementChild as HTMLElement
     expect(root.className).toContain("sticky")
-    expect(root.className).toContain("top-14")
-    expect(root.className).toContain("md:top-0")
+    expect(root.className).toContain("top-0")
+    expect(root.className).not.toContain("top-14")
     expect(root.className).toContain("page-header-glass")
   })
 

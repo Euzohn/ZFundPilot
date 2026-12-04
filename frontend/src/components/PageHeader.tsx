@@ -55,9 +55,10 @@ export default function PageHeader({
       ref={rootRef}
       className={cn(
         sticky && [
-          // 抵消 Layout 内容区上下内边距，让标题栏在滚动时贴住顶栏且背景满宽
-          "sticky top-14 z-30 -mx-4 -mt-4 px-4 pb-2 pt-3 page-header-glass",
-          "md:top-0 md:-mx-8 md:-mt-6 md:px-8 md:pb-4 md:pt-6",
+          // 顶栏在移动端已移出滚动容器（不再覆盖内容），吸顶 top 统一为 0；
+          // 负外边距只用于抵消内容区内边距、让背景满宽，不参与吸顶定位
+          "sticky top-0 z-30 -mx-4 -mt-4 px-4 pb-2 pt-3 page-header-glass",
+          "md:-mx-8 md:-mt-6 md:px-8 md:pb-4 md:pt-6",
         ],
         className,
       )}

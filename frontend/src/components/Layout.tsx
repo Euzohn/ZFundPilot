@@ -226,7 +226,7 @@ export default function Layout() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
+    <div className="flex h-screen flex-col overflow-hidden bg-background md:flex-row">
       {/* 跳过导航链接（无障碍） */}
       <a href="#main-content" className="skip-to-content">{t.nav.skipToContent}</a>
 
@@ -235,7 +235,7 @@ export default function Layout() {
 
       {/* Mobile top bar + drawer（Radix Dialog：焦点陷阱 / 滚动锁定 / 焦点还原） */}
       <DialogPrimitive.Root open={mobileOpen} onOpenChange={setMobileOpen}>
-        <header className="page-header-glass fixed inset-x-0 top-0 z-30 flex h-14 items-center gap-3 px-4 md:hidden">
+        <header className="page-header-glass flex h-14 shrink-0 items-center gap-3 px-4 md:hidden">
           <DialogPrimitive.Trigger asChild>
             <button
               className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98]"
@@ -349,7 +349,7 @@ export default function Layout() {
       </aside>
 
       {/* Main content */}
-      <main id="main-content" ref={mainRef} className="flex-1 overflow-y-auto pt-14 md:pt-0">
+      <main id="main-content" ref={mainRef} className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-7xl px-4 py-4 md:px-8 md:py-6">
           <div key={location.pathname} className="page-transition">
             <Outlet />

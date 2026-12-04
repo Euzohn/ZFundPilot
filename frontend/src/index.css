@@ -413,17 +413,12 @@ html, body {
 /* ── 吸顶标题栏下方的二级吸顶栏（筛选工具栏等） ── */
 .sticky-below-header {
   position: sticky;
-  top: calc(3.5rem + var(--page-header-height, 0px));
+  /* 顶栏已移出滚动容器，二级吸顶栏紧贴吸顶标题栏下方即可 */
+  top: var(--page-header-height, 0px);
   z-index: 20;
   background-color: hsl(var(--card) / 0.96);
   -webkit-backdrop-filter: blur(12px) saturate(140%);
   backdrop-filter: blur(12px) saturate(140%);
-}
-
-@media (min-width: 768px) {
-  .sticky-below-header {
-    top: var(--page-header-height, 0px);
-  }
 }
 
 @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {

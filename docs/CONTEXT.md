@@ -581,6 +581,8 @@ cd frontend && npx tsc --noEmit   # 前端类型检查
 
 ### [Unreleased]
 
+- fix: 修复移动端吸顶标题栏与顶栏之间的空隙——移动端顶栏由 `fixed` 覆盖改为随布局流（根容器 `flex-col md:flex-row` + 顶栏 `h-14 shrink-0`，`<main>` 去掉 `pt-14`），`PageHeader` 与基金详情自定义头部吸顶偏移统一 `top-0`，`.sticky-below-header` 改为 `top: var(--page-header-height)`。根因：主滚动容器带 `padding-top: 3.5rem` 时吸顶元素实际停在 padding + top（Chrome 无头实测改前 112px、改后 0），内容于是从空隙透出。纯前端布局调整，无依赖变更
+
 - style: 持仓明细页长表格高度按可视区自适应——`.table-sticky-scroll` 从固定 `min(65vh, 44rem)` 改为 `max(18rem, calc(100dvh - 3.5rem - var(--page-header-height) - 9rem))`（桌面不再减移动顶栏 3.5rem），长列表填满吸顶标题/卡片头之外的剩余高度，消除高分屏上「持仓列表」卡片下方大片空白；极小屏保留 18rem 下限，容器内滚动 + sticky 表头不变。纯 CSS，无依赖变更
 
 - style: 前端交互与可访问性改进——① 移动抽屉改用 Radix Dialog（焦点陷阱 / 主滚动锁定 / Esc 与遮罩关闭 / 焦点还原）；② 新增 `PageSkeletons`，Overview/Positions/Transactions 首屏改用骨架屏（`role=status` + `aria-busy`）；③ `PageHeader` 新增 `subheader`，Settings/Positions/Transactions 的 Tabs 与 Positions 筛选栏随标题栏吸顶，长表格容器内滚动 + sticky 表头，Transactions 筛选工具栏二级吸顶。新增 3 例，前端全量 290，tsc/build 干净；无依赖变更

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { LanguageProvider } from "@/i18n/LanguageContext"
 import type { FetchResult, NavUpdateStatus, Position } from "@/api/types"
 import { localDateStr } from "@/lib/format"
@@ -99,5 +99,52 @@ describe("NavUpdate 状态列渲染（renderStatus 各分支）", () => {
     expect(screen.getByText("000002: 抓取失败")).toBeInTheDocument()
     // 结果优先于新鲜度徽章
     expect(screen.queryByText("待更新")).not.toBeInTheDocument()
+  })
+})
+
+describe("NavUpdate 启动防重复", () => {
+  it("启动请求返回后到轮询确认前按钮保持禁用，重复点击不再次触发更新", async () => {
+    mocks.getPositions.mockResolvedValue([position("000001", yesterday)])
+    let running = false
+    mocks.getNavUpdateStatus.mockImplementation(() =>
+      Promise.resolve(running ? { ...idleStatus(), running: true } : idleStatus()),
+    )
+    // 模拟后端：POST 返回即置 running，但状态要等下一次轮询（1.5s）才可见
+    mocks.updateNav.mockImplementation(() => {
+      running = true
+      return Promise.resolve({ ok: true, message: "净值更新已启动", total: 1 })
+    })
+    renderPage()
+
+    const btn = await screen.findByRole("button", { name: /更新全部基金净值/ })
+    fireEvent.click(btn)
+    expect(mocks.updateNav).toHaveBeenCalledTimes(1)
+
+    // 请求已返回但轮询尚未确认：按钮禁用，再点不会触发第二次
+    expect(btn).toBeDisabled()
+    fireEvent.click(btn)
+    expect(mocks.updateNav).toHaveBeenCalledTimes(1)
+
+    // 轮询确认 running 后进入更新中：启动按钮消失
+    await waitFor(
+      () => {
+        expect(screen.queryByRole("button", { name: /更新全部基金净值/ })).not.toBeInTheDocument()
+      },
+      { timeout: 4000 },
+    )
+  })
+
+  it("启动失败时按钮恢复可用并提示错误", async () => {
+    mocks.getPositions.mockResolvedValue([position("000001", yesterday)])
+    mocks.updateNav.mockRejectedValue(new Error("净值更新正在进行中"))
+    renderPage()
+
+    const btn = await screen.findByRole("button", { name: /更新全部基金净值/ })
+    fireEvent.click(btn)
+    expect(mocks.updateNav).toHaveBeenCalledTimes(1)
+
+    // 失败即放开按钮，可再次尝试（错误提示渲染在按钮上方）
+    await waitFor(() => expect(btn).toBeEnabled())
+    expect(await screen.findByText(/净值更新正在进行中/)).toBeInTheDocument()
   })
 })

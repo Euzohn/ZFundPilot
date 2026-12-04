@@ -23,6 +23,8 @@ export default function NavUpdate() {
   const [status, setStatus] = useState<NavUpdateStatus | null>(null)
   const [startError, setStartError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  // 启动请求已返回、等待轮询确认 running 的阶段（期间保持按钮禁用）
+  const pendingStartConfirm = useRef(false)
   const { t } = useLang()
 
   // 轮询拉取后端进度（从页面挂载时就开始，兼容恢复进行中的更新）
@@ -31,9 +33,17 @@ export default function NavUpdate() {
     const poll = async () => {
       try {
         const s = await api.getNavUpdateStatus()
-        if (!cancelled) setStatus(s)
+        if (!cancelled) {
+          setStatus(s)
+          // 收到启动后的首个状态响应即放开按钮：running=true 由 updating 接管，
+          // 若任务已秒级完成则直接恢复可点，两种情况都不再误触 409
+          if (pendingStartConfirm.current) {
+            pendingStartConfirm.current = false
+            setSubmitting(false)
+          }
+        }
       } catch {
-        // 忽略单次轮询失败
+        // 忽略单次轮询失败；确认标志保留，等下一次成功轮询再放开
       }
     }
     poll()
@@ -110,15 +120,16 @@ export default function NavUpdate() {
   }, [handleVisibilityChange])
 
   const handleUpdate = async () => {
-    if (submitting) return
+    if (submitting || status?.running) return
     setStartError(null)
     setSubmitting(true)
     try {
       await api.updateNav()
-      // 轮询会自动更新 status
+      // 请求返回 ≠ 轮询已确认 running：保持禁用，直到下一次状态轮询返回
+      // （见上方 poll effect），堵住窗口内重复点击触发后端 409 的路径
+      pendingStartConfirm.current = true
     } catch (e) {
       setStartError(translateBackendError(String(e)))
-    } finally {
       setSubmitting(false)
     }
   }

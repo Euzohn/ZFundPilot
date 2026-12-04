@@ -260,8 +260,12 @@ function CorrelationMatrix({ funds, correlations }: { funds: FundCompareItem[]; 
                 return (
                   <TableCell
                     key={j}
-                    className="px-2 py-1 text-center text-xs tabular-nums font-medium"
-                    style={{ background: bg, color: intensity > 0.5 ? "hsl(240 6% 10%)" : "hsl(var(--foreground))" }}
+                    className={cn(
+                      "px-2 py-1 text-center text-xs tabular-nums font-medium",
+                      // 高饱和格：亮色下用深字、暗色下用白字，避免单色在某一主题下对比不足
+                      intensity > 0.5 ? "text-neutral-900 dark:text-white" : "text-foreground",
+                    )}
+                    style={{ background: bg }}
                     title={`${f.name} vs ${funds[j].name}: ${v != null ? v.toFixed(3) : "—"}`}
                   >
                     {v != null ? v.toFixed(2) : "—"}

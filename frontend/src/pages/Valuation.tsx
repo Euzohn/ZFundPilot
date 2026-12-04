@@ -269,7 +269,7 @@ export default function Valuation() {
                 <p className="text-xs text-loss-600">{err}</p>
               )}
               {!isLoading && !err && detail && detail.points.length > 0 && (
-                <div className="h-[260px]">
+                <div className="h-[260px]" role="img" aria-label={t.valuation.title}>
                   <ResponsiveContainer width="100%" height={260}>
                     <LineChart data={detail.points}>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
@@ -598,7 +598,6 @@ function FragmentRow({
         className={cn("cursor-pointer border-t border-border/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", expanded && "bg-muted/30")}
         onClick={onToggle}
         tabIndex={0}
-        role="button"
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggle() } }}
       >
         <TableCell className="px-1 py-1.5 text-muted-foreground">

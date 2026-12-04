@@ -148,6 +148,7 @@ export default function IndustryExposurePanel() {
         </CardHeader>
         <CardContent>
           {chartType === "bar" ? (
+            <div role="img" aria-label={t.positions.industry}>
             <ResponsiveContainer width="100%" height={Math.max(220, chartData.length * 24)}>
               <BarChart data={chartData} layout="vertical" margin={{ left: 10, right: 20 }}>
                 <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" />
@@ -159,8 +160,9 @@ export default function IndustryExposurePanel() {
                 <Tooltip content={<ExposureTooltip total={total} />} cursor={{ fill: "hsl(var(--primary))", opacity: 0.08 }} />
               </BarChart>
             </ResponsiveContainer>
+            </div>
           ) : (
-            <div className="mx-auto max-w-md">
+            <div className="mx-auto max-w-md" role="img" aria-label={t.positions.industry}>
               <ResponsiveContainer width="100%" height={340}>
                 <PieChart>
                   <Pie data={chartData} dataKey="market_value" nameKey="name" cx="50%" cy="50%" outerRadius="75%" innerRadius="40%" paddingAngle={2}>

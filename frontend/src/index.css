@@ -97,8 +97,8 @@
     --muted-foreground: 240 5% 65%;
     --accent: 240 4% 16%;
     --accent-foreground: 0 0% 98%;
-    --destructive: 0 63% 31%;
-    --destructive-foreground: 0 0% 98%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 10%;
     --border: 240 4% 18%;
     --input: 240 4% 18%;
     --ring: 217 91% 60%;
@@ -126,6 +126,20 @@
     --chart-6: 199 89% 55%;
     --chart-7: 280 65% 70%;
     --chart-8: 248 53% 65%;
+
+    /* 暗色下 600/700 档在深色背景上对比不足，统一提亮；CN 配色在下方再交换 */
+    --gain-600: #4ade80;
+    --gain-700: #86efac;
+    --loss-600: #f87171;
+    --loss-700: #fca5a5;
+  }
+
+  /* 国内惯例（红涨绿跌）在暗色下同样保持语义：涨=红、跌=绿 */
+  .dark.color-theme-cn {
+    --gain-600: #f87171;
+    --gain-700: #fca5a5;
+    --loss-600: #4ade80;
+    --loss-700: #86efac;
   }
 }
 

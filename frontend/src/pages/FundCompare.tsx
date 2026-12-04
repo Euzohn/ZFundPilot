@@ -196,6 +196,7 @@ function NavChart({ navSeries }: { navSeries: Record<string, { date: string; val
   })
 
   return (
+    <div role="img" aria-label={t.compare.navTrend}>
     <ResponsiveContainer width="100%" height={400}>
       <LineChart data={merged}>
         <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
@@ -221,6 +222,7 @@ function NavChart({ navSeries }: { navSeries: Record<string, { date: string; val
         ))}
       </LineChart>
     </ResponsiveContainer>
+    </div>
   )
 }
 
@@ -259,7 +261,7 @@ function CorrelationMatrix({ funds, correlations }: { funds: FundCompareItem[]; 
                   <TableCell
                     key={j}
                     className="px-2 py-1 text-center text-xs tabular-nums font-medium"
-                    style={{ background: bg, color: intensity > 0.5 ? "white" : "hsl(var(--foreground))" }}
+                    style={{ background: bg, color: intensity > 0.5 ? "hsl(240 6% 10%)" : "hsl(var(--foreground))" }}
                     title={`${f.name} vs ${funds[j].name}: ${v != null ? v.toFixed(3) : "—"}`}
                   >
                     {v != null ? v.toFixed(2) : "—"}
@@ -402,12 +404,12 @@ export default function FundCompare() {
           )}
 
           <Tabs value={tab} onValueChange={setTab}>
-            <TabsList className="grid w-full grid-cols-5 sm:inline-flex sm:w-auto">
-              <TabsTrigger value="info" className="gap-1"><Table2 className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t.compare.basicInfo}</span></TabsTrigger>
-              <TabsTrigger value="returns" className="gap-1"><TrendingUp className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t.compare.returnPerformance}</span></TabsTrigger>
-              <TabsTrigger value="risk" className="gap-1"><Activity className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t.compare.riskCompare}</span></TabsTrigger>
-              <TabsTrigger value="chart" className="gap-1"><BarChart3 className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t.compare.navTrend}</span></TabsTrigger>
-              <TabsTrigger value="correlation" className="gap-1"><DollarSign className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t.compare.correlation}</span></TabsTrigger>
+            <TabsList className="flex w-full justify-start gap-1 overflow-x-auto [&>button]:shrink-0 sm:inline-flex sm:w-auto">
+              <TabsTrigger value="info" aria-label={t.compare.basicInfo} className="gap-1"><Table2 className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t.compare.basicInfo}</span></TabsTrigger>
+              <TabsTrigger value="returns" aria-label={t.compare.returnPerformance} className="gap-1"><TrendingUp className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t.compare.returnPerformance}</span></TabsTrigger>
+              <TabsTrigger value="risk" aria-label={t.compare.riskCompare} className="gap-1"><Activity className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t.compare.riskCompare}</span></TabsTrigger>
+              <TabsTrigger value="chart" aria-label={t.compare.navTrend} className="gap-1"><BarChart3 className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t.compare.navTrend}</span></TabsTrigger>
+              <TabsTrigger value="correlation" aria-label={t.compare.correlation} className="gap-1"><DollarSign className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t.compare.correlation}</span></TabsTrigger>
             </TabsList>
 
             <TabsContent value="info" className="mt-4">

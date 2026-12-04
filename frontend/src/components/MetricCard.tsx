@@ -42,11 +42,11 @@ export default function MetricCard({
 
   return (
     <Card className="card-hover">
-      <CardContent className={cn("flex h-full items-center justify-between", padding)}>
-        <div className="space-y-0.5">
-          <p className="text-xs font-medium text-muted-foreground">{label}</p>
-          <p className={cn("font-bold tabular-nums", valueSize, fade && "fade-in-up", color)}>{value}</p>
-          {sub && <p className={cn("text-xs tabular-nums", subCls)}>{sub}</p>}
+      <CardContent className={cn("flex h-full min-w-0 items-center justify-between", padding)}>
+        <div className="min-w-0 space-y-0.5">
+          <p className="truncate text-xs font-medium text-muted-foreground" title={label}>{label}</p>
+          <p className={cn("truncate font-bold tabular-nums", valueSize, fade && "fade-in-up", color)} title={value}>{value}</p>
+          {sub && <p className={cn("truncate text-xs tabular-nums", subCls)} title={sub}>{sub}</p>}
         </div>
         {Icon && (
           <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg", ICON_TONE[iconTone])}>

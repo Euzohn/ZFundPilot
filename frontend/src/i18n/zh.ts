@@ -1301,6 +1301,7 @@ const zh = {
     current: "当前",
     noHistory: "暂无历史对话",
     deleteChat: "删除此对话",
+    deleteChatDesc: "删除后不可恢复，对话记录将被永久删除。",
     contextWithPositions: "当前携带持仓明细",
     contextWithoutPositions: "不携带持仓明细",
     positionDetail: "持仓明细",
@@ -1571,6 +1572,9 @@ const zh = {
     empty: "选择类型/板块筛选，或输入基金代码/名称搜索",
     noResults: "没有找到符合条件的基金，试试减少筛选条件",
     codeSearchHint: "代码搜索：忽略类型/板块筛选",
+    prevPage: "上一页",
+    nextPage: "下一页",
+    pageOf: "第 {page}/{pages} 页",
   },
   valuation: {
     title: "指数估值",

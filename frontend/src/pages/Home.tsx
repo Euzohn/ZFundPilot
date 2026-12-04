@@ -146,12 +146,12 @@ export default function Home() {
       )}
 
       {/* Main content */}
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-6 py-16 md:py-20">
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-16 sm:px-6 md:py-20">
         {/* Hero — logo inline with title */}
-        <section className="fade-in-up mb-12 flex items-start gap-5">
+        <section className="fade-in-up mb-12 flex items-start gap-3 sm:gap-5">
           <svg
             viewBox="0 0 64 64"
-            className="mt-1 h-12 w-12 shrink-0 md:h-14 md:w-14 lg:h-16 lg:w-16"
+            className="mt-1 h-10 w-10 shrink-0 sm:h-12 sm:w-12 md:h-14 md:w-14 lg:h-16 lg:w-16"
             fill="none"
             role="img"
             aria-label="ZFundPilot logo"
@@ -177,15 +177,15 @@ export default function Home() {
           </svg>
           <div>
             <h1
-              className="text-5xl font-bold tracking-tighter leading-none md:text-6xl lg:text-7xl"
+              className="text-3xl font-bold tracking-tighter leading-none sm:text-5xl md:text-6xl lg:text-7xl"
               style={{ textShadow: "0 0 30px rgba(234,234,234,0.08)" }}
             >
               ZFUNDPILOT
             </h1>
-            <p className={`mt-3 text-sm tracking-wider text-white/40 ${labelFont}`}>
+            <p className={`mt-3 text-sm tracking-wider text-white/60 ${labelFont}`}>
               {tr.tagline}
             </p>
-            <p className="mt-4 font-mono text-xs tracking-wider text-white/40">
+            <p className="mt-4 font-mono text-xs tracking-wider text-white/60">
               <span ref={clockRef}>{formatDateTime(now)}</span>
               <span aria-hidden="true"> · </span>
               <span>{greeting(tr.greetings)}</span>

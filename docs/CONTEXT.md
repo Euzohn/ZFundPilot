@@ -409,10 +409,25 @@ ZFundPilot/
 - `lib/colorTheme.ts` 管理 localStorage + 服务端同步
 - 在 `Layout.tsx` 和 `Home.tsx` 的 `<html>` class 上应用
 
+### 弹窗与移动端
+
+- `components/ui/dialog.tsx` / `alert-dialog.tsx` 统一 `max-h-[90dvh]` + `overflow-y-auto` + `w-[calc(100%-1.5rem)]`；长表单弹窗（如定投新建/编辑）在 `DialogContent` 上用 `overflow-hidden`，内部内容区 `max-h-[calc(90dvh-11rem)] overflow-y-auto`，让标题与底部按钮常驻
+- 页面高度用 `dvh` 而非 `vh`（如 AIChat `100dvh`），`index.html` viewport 带 `interactive-widget=resizes-content`，避免移动端软键盘遮挡输入区
+- 移动端 Tabs 用 `flex overflow-x-auto [&>button]:shrink-0` 横向滚动，不强行等分；纯图标 Tab 必须补 `aria-label`
+- 指标卡金额用 `min-w-0` + `truncate`（`MetricCard` 已内置），多金额串用 `flex flex-wrap`
+
 ### Recharts 约定
 
 - 混合 Area + Line 时用 `ComposedChart`（不是 `AreaChart`，否则 Line 不显示在 legend 中）
 - 图例可点击切换显示/隐藏
+- 图表外层包 `<div role="img" aria-label="...">` 提供文字替代；饼图补 `<Legend>`，触屏不能只依赖 hover tooltip
+
+### 可访问性
+
+- 表单 `Label` 必须配 `htmlFor`，控件配对应 `id`
+- 纯图标按钮除 `title` 外补 `aria-label`
+- 可点击表格行保留 `tabIndex`/`onKeyDown`，不再加 `role="button"`（避免与行内按钮语义冲突）；`SortHeader` 保持 `<th>` 的 `columnheader` 语义，仅用 `aria-sort`
+- 筛选 chip 的 checkbox 用 `sr-only` 时，焦点环写在 `label` 上用 `focus-within`
 
 ### API 调用
 
@@ -578,6 +593,10 @@ cd frontend && npx tsc --noEmit   # 前端类型检查
 ---
 
 ## 十二、当前工作状态
+
+### [Unreleased]
+
+- style: 全站 UI/体验走查（P0–P2，前端 26 文件）——① 移动端：`Dialog`/`AlertDialog` 统一 `max-h-[90dvh]` + 滚动 + 小屏宽度，定投弹窗内容区独立滚动、按钮常驻；AIChat `100dvh` + viewport `interactive-widget=resizes-content`；Home 标题/logo、Returns 指标卡、Overview 指标卡、FundDetail 头部操作按钮响应式；Transactions/Settings/FundCompare 移动 Tabs 横向滚动；Screener 增加 50 条/页分页。② 暗色：`--destructive` 提亮至 `0 84% 60%`、前景 `0 0% 10%`，gain/loss 600/700 暗色提亮且 CN 配色交换语义。③ 错误态/交互：Risk 风险分布、FundDetail 交易/净值、Settings 止盈止损补 `ErrorState` + 重试；NotificationBell 失败可重试、小屏宽度收敛、`aria-label` 含未读数；NavUpdate 本地 `submitting` 防重复 + 失败行内可见；Proposals 刷新遮罩；AIChat 归档操作触屏常显、删除确认补说明。④ 可访问性：Screener chip `focus-within`、FundCompare 图标 Tab `aria-label`、图表 `role="img"` + `aria-label`、Overview 饼图 `Legend`、`SortHeader` 恢复 `columnheader`、移除表格行 `role="button"`、表单 `htmlFor`/`id`、图标按钮 `aria-label`。前端全量 290、tsc/build 干净；CHANGELOG 已记。无依赖变更
 
 ### [0.30.0] - 2026-12-04
 

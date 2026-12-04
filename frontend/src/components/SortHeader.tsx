@@ -33,7 +33,6 @@ export function makeSortHeader({ sortField, sortDir, toggleSort }: SortHeaderCon
     return (
       <TableHead
         tabIndex={0}
-        role="button"
         aria-sort={ariaSort}
         className={cn(
           "cursor-pointer select-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",

@@ -1303,6 +1303,7 @@ const en: typeof zh = {
     current: "Current",
     noHistory: "No chat history",
     deleteChat: "Delete this chat",
+    deleteChatDesc: "This cannot be undone. The conversation will be permanently deleted.",
     contextWithPositions: "Currently including positions",
     contextWithoutPositions: "Not including positions",
     positionDetail: "Positions",
@@ -1573,6 +1574,9 @@ const en: typeof zh = {
     empty: "Select type/sector filters, or enter a fund code/name to search",
     noResults: "No funds match your criteria. Try removing some filters.",
     codeSearchHint: "Code search: type/sector filters ignored",
+    prevPage: "Previous",
+    nextPage: "Next",
+    pageOf: "Page {page}/{pages}",
   },
   valuation: {
     title: "Index Valuation",

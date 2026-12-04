@@ -4,6 +4,14 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [Unreleased]
+
+### Changed
+- 全站 UI/体验走查（P0–P2，前端 26 个文件）：**① 移动端可用性**——`Dialog`/`AlertDialog` 基础组件统一 `max-h-[90dvh]` + `overflow-y-auto` + `w-[calc(100%-1.5rem)]`，修复小屏/横屏/软键盘弹出时内容上下被裁且无法滚动；定投新建/编辑弹窗改为内容区独立滚动 + 底部按钮常驻；AIChat 页面高度由 `100vh` 改 `100dvh` 并在 viewport 加 `interactive-widget=resizes-content`，输入区不再被键盘遮挡；Home 标题/logo 在 320–390px 下改响应式尺寸，Returns 第 5 张指标卡移动端跨列、买卖分红金额可换行，Overview 指标卡长金额截断，FundDetail 头部操作按钮可换行；Transactions/Settings/FundCompare 的移动端 Tabs 改横向滚动；Screener 增加 50 条/页的分页，第 51 条起可达。**② 暗色对比度**——暗色 `--destructive` 由 `0 63% 31%`（约 1.8:1）提亮为 `0 84% 60%`（约 4.8:1）并同步前景色；gain/loss 600/700 档在 `.dark` 下提亮，`.dark.color-theme-cn` 保持红涨绿跌语义。**③ 错误态与交互**——Risk 风险分布、FundDetail 交易/净值历史、Settings 止盈止损配置补 `ErrorState` + 重试；NotificationBell 加载失败可重试且 Popover 小屏不溢出；NavUpdate 增加本地 `submitting` 防重复提交、失败原因行内可见；Proposals 刷新时加遮罩避免误点旧数据；AIChat 归档重命名/删除在触屏常显、删除确认补不可逆说明。**④ 可访问性**——Screener 筛选 chip 焦点环改 `focus-within`；FundCompare 移动端图标 Tab 补 `aria-label`；图表补 `role="img"` + `aria-label`；Overview 饼图补 `Legend`（触屏不再只能靠 hover）；`SortHeader` 恢复 `columnheader` 语义、移除表格行 `role="button"` 避免嵌套交互；表单 label 补 `htmlFor`/`id`；纯图标按钮补 `aria-label`；通知铃铛 `aria-label` 含未读数。无依赖变更
+
+### Fixed
+- 修复 `Risk.tsx` 将 `<Badge>`（渲染为 `div`）嵌在 `<p>` 内的非法结构；修复 `FundCompare` 相关系数在 `intensity > 0.5` 时硬编码白字在暗色下对比不足；修复 `Home` 小字 `text-white/40` 对比度偏低；修复 `NotificationBell` 固定 `w-80` 在 320px 屏幕贴边溢出。
+
 ## [0.30.0] - 2026-12-04
 
 ### Added

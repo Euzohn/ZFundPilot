@@ -520,7 +520,6 @@ export default function Positions() {
                       className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                       onClick={() => navigate(`/fund/${code}`)}
                       tabIndex={0}
-                      role="button"
                       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); navigate(`/fund/${code}`) } }}
                     >
                       {visibleColumns.map((col) => renderCell(col.id, code, m, ret, breakevenGain))}
@@ -805,7 +804,6 @@ export default function Positions() {
                         className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                         onClick={() => navigate(`/fund/${code}`)}
                         tabIndex={0}
-                        role="button"
                         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); navigate(`/fund/${code}`) } }}
                       >
                         <TableCell>

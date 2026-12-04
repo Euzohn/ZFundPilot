@@ -46,11 +46,11 @@ export default function FundDetail() {
 
   const { data: fund, loading: fundLoading, error: fundError, reload: reloadFund } = useApi<Fund>(() => api.getFund(code!), [code])
   const { data: positions, reload: reloadPositions } = useApi<Position[]>(() => api.getPositions(true), [])
-  const { data: txs, loading: txsLoading, reload: reloadTxs } = useApi<Transaction[]>(() =>
+  const { data: txs, loading: txsLoading, error: txsError, reload: reloadTxs } = useApi<Transaction[]>(() =>
     api.getTransactionsByFund(code!).then((rows) =>
       rows.sort((a, b) => b.date.localeCompare(a.date) || (b.id ?? 0) - (a.id ?? 0)),
     ), [code])
-  const { data: navHistory, loading: navLoading } = useApi<{ date: string; nav: number }[]>(
+  const { data: navHistory, loading: navLoading, error: navError, reload: reloadNav } = useApi<{ date: string; nav: number }[]>(
     () => api.getNavHistory(code!).then((rows) => rows.map((r) => ({ date: r.date, nav: r.nav }))),
     [code],
   )
@@ -204,7 +204,7 @@ export default function FundDetail() {
     <div className="space-y-6">
       {/* Header */}
       <div className="sticky top-0 z-30 -mx-4 -mt-4 flex items-center gap-3 flex-wrap px-4 pb-2 pt-3 page-header-glass md:-mx-8 md:-mt-6 md:px-8 md:pb-4 md:pt-6">
-        <Button variant="ghost" size="icon" onClick={() => navigate("/positions")} title={t.common.back} className="shrink-0">
+        <Button variant="ghost" size="icon" onClick={() => navigate("/positions")} title={t.common.back} aria-label={t.common.back} className="shrink-0">
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <div className="flex-1 min-w-0">
@@ -284,7 +284,7 @@ export default function FundDetail() {
             )}
           </div>
         </div>
-        <div className="flex gap-2 shrink-0">
+        <div className="flex flex-wrap justify-end gap-2">
             <Button
               size="sm"
               variant="outline"
@@ -302,6 +302,7 @@ export default function FundDetail() {
                 }
               }}
               title={code && hasCode(code) ? t.fundDetail.removeFromCompare : t.fundDetail.addToCompare}
+              aria-label={code && hasCode(code) ? t.fundDetail.removeFromCompare : t.fundDetail.addToCompare}
             >
               <GitCompare className="h-4 w-4" />
             </Button>
@@ -331,6 +332,7 @@ export default function FundDetail() {
                 }
               }}
               title={inWatchlist ? t.watchlist.removeFromWatchlist : t.watchlist.addToWatchlist}
+              aria-label={inWatchlist ? t.watchlist.removeFromWatchlist : t.watchlist.addToWatchlist}
             >
               <Star className={cn("h-4 w-4", inWatchlist && "fill-amber-500")} />
             </Button>
@@ -526,7 +528,10 @@ export default function FundDetail() {
           )}
         </CardHeader>
         <CardContent>
-          {navLoading ? <LoadingState size="sm" /> : chartData.length >= 2 ? (
+          {navError ? (
+            <ErrorState message={navError} onRetry={reloadNav} size="sm" />
+          ) : navLoading ? <LoadingState size="sm" /> : chartData.length >= 2 ? (
+            <div role="img" aria-label={t.fundDetail.navTrend}>
             <ResponsiveContainer width="100%" height={280}>
               <ComposedChart data={chartData} margin={{ left: 10, right: 10, top: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
@@ -598,6 +603,7 @@ export default function FundDetail() {
                 />
               </ComposedChart>
             </ResponsiveContainer>
+            </div>
           ) : (
             <EmptyState title={t.fundDetail.navHistoryInsufficient} size="lg" />
           )}
@@ -612,6 +618,7 @@ export default function FundDetail() {
             <span className="text-xs text-muted-foreground/60">{t.fundDetail.rankLowerBetter}</span>
           </CardHeader>
           <CardContent>
+            <div role="img" aria-label={t.fundDetail.rankTrend}>
             <ResponsiveContainer width="100%" height={200}>
               <LineChart data={rankingData.points} margin={{ left: 10, right: 10, top: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
@@ -626,6 +633,7 @@ export default function FundDetail() {
                 <Line type="monotone" dataKey="percentile" stroke="hsl(var(--chart-3))" strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
               </LineChart>
             </ResponsiveContainer>
+            </div>
           </CardContent>
         </Card>
       )}
@@ -646,6 +654,7 @@ export default function FundDetail() {
               {/* Asset allocation pie chart */}
               <div>
                 <p className="text-xs text-muted-foreground/70 mb-2">{t.fundDetail.assetAllocation}</p>
+                <div role="img" aria-label={t.fundDetail.assetAllocation}>
                 <ResponsiveContainer width="100%" height={180}>
                   <PieChart>
                     <Pie
@@ -671,6 +680,7 @@ export default function FundDetail() {
                     />
                   </PieChart>
                 </ResponsiveContainer>
+                </div>
                 <div className="flex justify-center gap-3 text-xs">
                   <span className="flex items-center gap-1">
                     <span className="h-2 w-2 rounded-full" style={{ background: "hsl(var(--chart-1))" }} />
@@ -729,6 +739,7 @@ export default function FundDetail() {
             <div className="grid gap-4 md:grid-cols-[240px_1fr]">
               {/* Industry pie chart */}
               <div>
+                <div role="img" aria-label={t.fundDetail.industryAllocation}>
                 <ResponsiveContainer width="100%" height={200}>
                   <PieChart>
                     <Pie
@@ -752,6 +763,7 @@ export default function FundDetail() {
                     />
                   </PieChart>
                 </ResponsiveContainer>
+                </div>
               </div>
 
               {/* Industry list */}
@@ -791,7 +803,9 @@ export default function FundDetail() {
       <Card className="card-hover">
         <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">{t.transactions.title}</CardTitle></CardHeader>
         <CardContent>
-          {txsLoading ? <LoadingState size="sm" /> : !txs || txs.length === 0 ? (
+          {txsError ? (
+            <ErrorState message={txsError} onRetry={reloadTxs} size="sm" />
+          ) : txsLoading ? <LoadingState size="sm" /> : !txs || txs.length === 0 ? (
             <EmptyState title={t.fundDetail.noTransactions} />
           ) : (
             <Table>
@@ -811,7 +825,7 @@ export default function FundDetail() {
               <TableBody>
                 {txs.map((tx) => (
                   <TableRow key={tx.id} onClick={() => setViewingTx(tx)} className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                    tabIndex={0} role="button"
+                    tabIndex={0}
                     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setViewingTx(tx) } }}>
                     <TableCell>{tx.date}</TableCell>
                     <TableCell>
@@ -830,10 +844,10 @@ export default function FundDetail() {
                     <TableCell className="text-sm text-muted-foreground">{tx.note}</TableCell>
                     <TableCell>
                       <div className="flex gap-1">
-                        <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); handleEdit(tx) }} title={t.common.edit}>
+                        <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); handleEdit(tx) }} title={t.common.edit} aria-label={t.common.edit}>
                           <Pencil className="h-4 w-4 text-primary" />
                         </Button>
-                        <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); setConfirmDeleteId(tx.id!) }} title={t.common.delete}>
+                        <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); setConfirmDeleteId(tx.id!) }} title={t.common.delete} aria-label={t.common.delete}>
                           <Trash2 className="h-4 w-4 text-destructive" />
                         </Button>
                       </div>

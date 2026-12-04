@@ -20,6 +20,8 @@ import { Search, RefreshCw, Check, Star, GitCompare, Loader2 } from "lucide-reac
 
 type SortField = "code" | "1y" | "max_drawdown" | "volatility" | "scale" | "institution_ratio"
 
+const PAGE_SIZE = 50
+
 // 指数分类徽章配色（宽基/行业/主题）
 const INDEX_TAG_STYLE: Record<string, string> = {
   broad: "border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400",
@@ -41,6 +43,7 @@ export default function Screener() {
   const [metricsLoading, setMetricsLoading] = useState(false)
   const [error, setError] = useState("")
   const [searched, setSearched] = useState(false)
+  const [page, setPage] = useState(0)
   const [sortField, setSortField] = useState<SortField>("1y")
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc")
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -60,13 +63,15 @@ export default function Screener() {
 
   const isCodeSearch = (kw: string) => /^\d{6}$/.test(kw)
 
-  const handleSearch = useCallback(async () => {
+  const handleSearch = useCallback(async (offsetOverride?: number) => {
     const kw = keyword.trim()
     const codeMode = isCodeSearch(kw)
     const searchTypes = codeMode ? [] : types
     const searchSectors = codeMode ? [] : sectors
     const mySearchId = ++searchIdRef.current
+    const offset = offsetOverride ?? 0
 
+    setPage(Math.floor(offset / PAGE_SIZE))
     setSearched(true)
     setError("")
     setSelected(new Set())
@@ -79,7 +84,7 @@ export default function Screener() {
     setTotal(0)
     try {
       const res = await api.filterFunds({
-        types: searchTypes, sectors: searchSectors, keyword: kw, limit: 50, offset: 0,
+        types: searchTypes, sectors: searchSectors, keyword: kw, limit: PAGE_SIZE, offset,
         with_metrics: false,
       })
       if (mySearchId !== searchIdRef.current) return
@@ -111,7 +116,7 @@ export default function Screener() {
     setMetricsLoading(true)
     try {
       const res2 = await api.filterFunds({
-        types: searchTypes, sectors: searchSectors, keyword: kw, limit: 50, offset: 0,
+        types: searchTypes, sectors: searchSectors, keyword: kw, limit: PAGE_SIZE, offset,
         with_metrics: true,
       })
       if (mySearchId !== searchIdRef.current) return
@@ -135,7 +140,7 @@ export default function Screener() {
       skipAutoSearch.current = false
       return
     }
-    handleSearch()
+    handleSearch(0)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [types, sectors])
 
@@ -244,7 +249,7 @@ export default function Screener() {
                 {availTypes.map((tp) => (
                   <label key={tp} className={cn(
                     "inline-flex cursor-pointer items-center gap-1 rounded-md border px-2.5 py-1 text-xs transition-colors",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                    "focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2",
                     types.includes(tp) ? "border-primary/40 bg-primary/10 text-primary" : "border-border hover:bg-muted/50",
                   )}>
                     <input type="checkbox" checked={types.includes(tp)} onChange={() => toggleType(tp)} className="sr-only" />
@@ -261,7 +266,7 @@ export default function Screener() {
                 {availSectors.map((s) => (
                   <label key={s} className={cn(
                     "inline-flex cursor-pointer items-center gap-1 rounded-md border px-2.5 py-1 text-xs transition-colors shrink-0",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                    "focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2",
                     sectors.includes(s) ? "border-primary/40 bg-primary/10 text-primary" : "border-border hover:bg-muted/50",
                   )}>
                     <input type="checkbox" checked={sectors.includes(s)} onChange={() => toggleSector(s)} className="sr-only" />
@@ -276,11 +281,11 @@ export default function Screener() {
               <Input
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) handleSearch() }}
+                onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) handleSearch(0) }}
                 placeholder={t.compare.nameOrCode}
                 className="h-9 text-sm flex-1"
               />
-              <Button size="sm" onClick={handleSearch} disabled={loading}>
+              <Button size="sm" onClick={() => handleSearch(0)} disabled={loading}>
                 {loading ? <RefreshCw className="mr-1 h-4 w-4 animate-spin" /> : <Search className="mr-1 h-4 w-4" />}
                 {loading ? t.screener.loadingMetrics : t.common.search}
               </Button>
@@ -409,6 +414,32 @@ export default function Screener() {
               </TableBody>
             </Table>
           </div>
+
+          {total > PAGE_SIZE && (
+            <div className="flex items-center justify-end gap-2">
+              <span className="text-xs text-muted-foreground">
+                {t.screener.pageOf
+                  .replace("{page}", String(page + 1))
+                  .replace("{pages}", String(Math.max(1, Math.ceil(total / PAGE_SIZE))))}
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={page === 0 || loading}
+                onClick={() => handleSearch((page - 1) * PAGE_SIZE)}
+              >
+                {t.screener.prevPage}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={(page + 1) * PAGE_SIZE >= total || loading}
+                onClick={() => handleSearch((page + 1) * PAGE_SIZE)}
+              >
+                {t.screener.nextPage}
+              </Button>
+            </div>
+          )}
         </>
       )}
 

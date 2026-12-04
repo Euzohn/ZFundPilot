@@ -195,7 +195,7 @@ function AdviceItem({ advice: a, index }: { advice: Advice; index: number }) {
 
 export default function Risk() {
   const { data: hr, loading, error, reload } = useApi<HealthReport>(() => api.getHealthReport())
-  const { data: riskDist, loading: riskDistLoading } = useApi<DistributionItem[]>(() => api.getDistribution("risk_level"))
+  const { data: riskDist, loading: riskDistLoading, error: riskDistError, reload: reloadRiskDist } = useApi<DistributionItem[]>(() => api.getDistribution("risk_level"))
   const { t } = useLang()
 
   if (error) return <ErrorState message={error} onRetry={reload} />
@@ -318,7 +318,9 @@ export default function Risk() {
       <Card>
         <CardHeader><CardTitle className="text-base">{t.risk.riskLevelDist}</CardTitle></CardHeader>
         <CardContent>
-          {riskDistLoading ? <LoadingState size="sm" /> : riskDist && riskDist.length > 0 ? (
+          {riskDistError ? (
+            <ErrorState message={riskDistError} onRetry={reloadRiskDist} size="sm" />
+          ) : riskDistLoading ? <LoadingState size="sm" /> : riskDist && riskDist.length > 0 ? (
             <div className="space-y-3">
               {[
                 ...RISK_LEVEL_ORDER.filter(level => riskDist.some(d => String(d.risk_level) === level)),
@@ -359,9 +361,9 @@ export default function Risk() {
               <div key={i} className="flex items-start gap-3 rounded-md border p-3">
                 {style.icon}
                 <div>
-                  <p className="font-medium">
+                  <div className="font-medium">
                     <Badge variant={style.variant} className="mr-2">{title}</Badge>
-                  </p>
+                  </div>
                   <p className="mt-1 text-sm text-muted-foreground">{detail}</p>
                 </div>
               </div>

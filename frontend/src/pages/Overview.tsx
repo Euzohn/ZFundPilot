@@ -8,7 +8,7 @@ import { money, pct, signedMoney, pnlColor, localDateStr } from "@/lib/format"
 import { isMarketOpen } from "@/lib/market"
 import {
   PieChart, Pie, Cell, ResponsiveContainer,
-  BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid,
+  BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Legend,
 } from "recharts"
 import { Wallet, Calendar, LayoutDashboard, ArrowLeftRight, Database } from "lucide-react"
 import { CHART_COLORS } from "@/lib/chartPalette"
@@ -250,6 +250,7 @@ export default function Overview() {
               onRetry: reloadSectorDist,
               emptyTitle: t.common.noData,
               chart: (
+                <div role="img" aria-label={t.overview.sectorDist}>
                 <ResponsiveContainer width="100%" height={240}>
                   <BarChart data={sectorDist?.slice(0, 12)} layout="vertical" margin={{ left: 10, right: 10 }}>
                     <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" />
@@ -259,6 +260,7 @@ export default function Overview() {
                     <Tooltip content={<ChartTooltip nameKey="sector" />} cursor={{ fill: 'hsl(var(--primary))', opacity: 0.08 }} />
                   </BarChart>
                 </ResponsiveContainer>
+                </div>
               ),
             })}
           </CardContent>
@@ -274,14 +276,17 @@ export default function Overview() {
               onRetry: reloadTypeDist,
               emptyTitle: t.common.noData,
               chart: (
+                <div role="img" aria-label={t.overview.typeDist}>
                 <ResponsiveContainer width="100%" height={240}>
                   <PieChart>
                     <Pie data={typeDist?.map(d => ({ ...d, fund_type: translateFundType(String(d.fund_type)) }))} dataKey="market_value" nameKey="fund_type" cx="50%" cy="50%" outerRadius={75} innerRadius={40} paddingAngle={2}>
                       {typeDist?.map((_, i) => <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} stroke="none" />)}
                     </Pie>
                     <Tooltip content={<ChartTooltip nameKey="fund_type" />} />
+                    <Legend wrapperStyle={{ fontSize: 11 }} />
                   </PieChart>
                 </ResponsiveContainer>
+                </div>
               ),
             })}
           </CardContent>
@@ -297,14 +302,17 @@ export default function Overview() {
               onRetry: reloadRiskDist,
               emptyTitle: t.common.noData,
               chart: (
+                <div role="img" aria-label={t.overview.riskDist}>
                 <ResponsiveContainer width="100%" height={240}>
                   <PieChart>
                     <Pie data={riskDist?.map(d => ({ ...d, risk_level: translateRiskLevel(String(d.risk_level)) }))} dataKey="market_value" nameKey="risk_level" cx="50%" cy="50%" outerRadius={75} innerRadius={40} paddingAngle={2}>
                       {riskDist?.map((_, i) => <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} stroke="none" />)}
                     </Pie>
                     <Tooltip content={<ChartTooltip nameKey="risk_level" />} />
+                    <Legend wrapperStyle={{ fontSize: 11 }} />
                   </PieChart>
                 </ResponsiveContainer>
+                </div>
               ),
             })}
           </CardContent>
@@ -320,14 +328,17 @@ export default function Overview() {
               onRetry: reloadChannelDist,
               emptyTitle: t.common.noData,
               chart: (
+                <div role="img" aria-label={t.overview.channelDist}>
                 <ResponsiveContainer width="100%" height={240}>
                   <PieChart>
                     <Pie data={channelDist?.map(d => ({ ...d, channel: translateChannel(String(d.channel || t.common.unlabeled)) }))} dataKey="market_value" nameKey="channel" cx="50%" cy="50%" outerRadius={75} innerRadius={40} paddingAngle={2}>
                       {channelDist?.map((_, i) => <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} stroke="none" />)}
                     </Pie>
                     <Tooltip content={<ChartTooltip nameKey="channel" />} />
+                    <Legend wrapperStyle={{ fontSize: 11 }} />
                   </PieChart>
                 </ResponsiveContainer>
+                </div>
               ),
             })}
           </CardContent>

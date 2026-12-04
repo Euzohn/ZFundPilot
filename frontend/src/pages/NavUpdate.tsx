@@ -15,12 +15,14 @@ import LoadingState from "@/components/LoadingState"
 import EmptyState from "@/components/EmptyState"
 import { useLang } from "@/i18n/LanguageContext"
 import { translateMessage, translateBackendError } from "@/lib/backendLabels"
+import { cn } from "@/lib/utils"
 
 export default function NavUpdate() {
   // 和持仓页同源：用 getPositions 取数据（含 latest_date / latest_nav）
   const { data: positions, loading, error, reload } = useApi<Position[]>(() => api.getPositions())
   const [status, setStatus] = useState<NavUpdateStatus | null>(null)
   const [startError, setStartError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
   const { t } = useLang()
 
   // 轮询拉取后端进度（从页面挂载时就开始，兼容恢复进行中的更新）
@@ -108,12 +110,16 @@ export default function NavUpdate() {
   }, [handleVisibilityChange])
 
   const handleUpdate = async () => {
+    if (submitting) return
     setStartError(null)
+    setSubmitting(true)
     try {
       await api.updateNav()
       // 轮询会自动更新 status
     } catch (e) {
       setStartError(translateBackendError(String(e)))
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -161,7 +167,12 @@ export default function NavUpdate() {
       if (r.ok) {
         return <span title={t.navUpdate.updateSuccess}><CheckCircle2 className="h-4 w-4 text-success inline" /></span>
       }
-      return <span title={translateMessage(r.code, r.message)}><XCircle className="h-4 w-4 text-destructive inline" /></span>
+      return (
+        <span className="inline-flex items-center gap-1 text-destructive" title={translateMessage(r.code, r.message)} aria-label={`${t.common.failed}: ${translateMessage(r.code, r.message)}`}>
+          <XCircle className="h-4 w-4" />
+          <span className="text-[10px]">{t.common.failed}</span>
+        </span>
+      )
     }
     if (!r.date) {
       return (
@@ -228,9 +239,9 @@ export default function NavUpdate() {
             {t.navUpdate.dataSourceHint}
           </p>
           {!updating && (
-            <Button onClick={handleUpdate} className="w-full">
-              <RefreshCw className="mr-2 h-4 w-4" />
-              {t.navUpdate.updateAllNav}
+            <Button onClick={handleUpdate} disabled={submitting} className="w-full">
+              <RefreshCw className={cn("mr-2 h-4 w-4", submitting && "animate-spin")} />
+              {submitting ? t.navUpdate.fetching : t.navUpdate.updateAllNav}
             </Button>
           )}
 

@@ -33,7 +33,7 @@ import LoadingState from "@/components/LoadingState"
 import EmptyState from "@/components/EmptyState"
 import ErrorState from "@/components/ErrorState"
 import ConfirmDialog from "@/components/ConfirmDialog"
-import { AlertTriangle, Check, Inbox, RefreshCw, X } from "lucide-react"
+import { AlertTriangle, Check, Inbox, Loader2, RefreshCw, X } from "lucide-react"
 import { useLang } from "@/i18n/LanguageContext"
 import { money, navStr } from "@/lib/format"
 import { actionLabel } from "@/lib/actionLabels"
@@ -301,7 +301,12 @@ export default function Proposals() {
       </div>
 
       <Card>
-        <CardContent className="p-0">
+        <CardContent className="relative p-0">
+          {loading && data && (
+            <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/60 backdrop-blur-[1px]">
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label={t.common.loading} />
+            </div>
+          )}
           {loading && !data ? (
             <LoadingState size="md" />
           ) : error ? (
@@ -735,10 +740,11 @@ export default function Proposals() {
             <DialogDescription>{t.proposals.rejectDesc}</DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            <label className="text-xs font-medium text-muted-foreground">
+            <label htmlFor="proposal-reject-reason" className="text-xs font-medium text-muted-foreground">
               {t.proposals.rejectReason}
             </label>
             <textarea
+              id="proposal-reject-reason"
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
               placeholder={t.proposals.rejectReasonPlaceholder}

@@ -26,6 +26,7 @@ vi.mock("recharts", () => ({
   YAxis: () => null,
   Tooltip: () => null,
   CartesianGrid: () => null,
+  Legend: () => null,
 }))
 
 function summary(overrides: Partial<PortfolioSummary> = {}): PortfolioSummary {

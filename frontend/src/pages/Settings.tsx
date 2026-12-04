@@ -8,6 +8,7 @@ import { isTokenExpiringSoon } from "@/lib/tokenExpiry"
 import { translateBackendError } from "@/lib/backendLabels"
 import PageHeader from "@/components/PageHeader"
 import LoadingState from "@/components/LoadingState"
+import ErrorState from "@/components/ErrorState"
 import EmptyState from "@/components/EmptyState"
 import ConfirmDialog from "@/components/ConfirmDialog"
 import { useApi } from "@/lib/useApi"
@@ -922,7 +923,7 @@ export default function Settings() {
   const [cronSaving, setCronSaving] = useState(false)
 
   // TP/SL Alerts config
-  const { data: tpSlConfig, reload: reloadTpSlConfig } = useApi<TpSlConfig>(() => api.getTpSlConfig(), [])
+  const { data: tpSlConfig, error: tpSlError, reload: reloadTpSlConfig } = useApi<TpSlConfig>(() => api.getTpSlConfig(), [])
   const [tpSlEnabled, setTpSlEnabled] = useState(false)
   const [tpSlTakeProfitEnabled, setTpSlTakeProfitEnabled] = useState(true)
   const [tpSlStopLossEnabled, setTpSlStopLossEnabled] = useState(true)
@@ -1402,7 +1403,7 @@ export default function Settings() {
           title={t.settings.title}
           icon={<SettingsIcon className="h-5 w-5" />}
           subheader={
-            <TabsList className={cn("grid w-full sm:inline-flex sm:w-auto", authRequired ? "grid-cols-4" : "grid-cols-2")}>
+            <TabsList className="flex w-full justify-start gap-1 overflow-x-auto [&>button]:shrink-0 sm:inline-flex sm:w-auto">
               {authRequired && (
                 <>
                   <TabsTrigger value="account" className="gap-1.5">
@@ -1488,8 +1489,8 @@ export default function Settings() {
                   <Label className="text-xs font-medium text-muted-foreground">{t.settings.changePassword}</Label>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <Label className="mb-1 block text-xs text-muted-foreground">{t.settings.currentPassword}</Label>
-                      <Input type="password" value={currentPwd}
+                      <Label htmlFor="pwd-current" className="mb-1 block text-xs text-muted-foreground">{t.settings.currentPassword}</Label>
+                      <Input id="pwd-current" type="password" value={currentPwd}
                         onChange={(e) => { setCurrentPwd(e.target.value); setPwdErrors(prev => ({ ...prev, current: undefined })) }}
                         className="h-8 text-xs" placeholder={t.settings.currentPasswordPlaceholder}
                         autoComplete="current-password"
@@ -1498,8 +1499,8 @@ export default function Settings() {
                       <FieldError id="pwd-current-error" error={pwdErrors.current} />
                     </div>
                     <div>
-                      <Label className="mb-1 block text-xs text-muted-foreground">{t.settings.newPassword}</Label>
-                      <Input type="password" value={newPwd}
+                      <Label htmlFor="pwd-new" className="mb-1 block text-xs text-muted-foreground">{t.settings.newPassword}</Label>
+                      <Input id="pwd-new" type="password" value={newPwd}
                         onChange={(e) => { setNewPwd(e.target.value); setPwdErrors(prev => ({ ...prev, newPwd: undefined })) }}
                         className="h-8 text-xs" placeholder={t.settings.passwordMinHint}
                         autoComplete="new-password"
@@ -1508,8 +1509,8 @@ export default function Settings() {
                       <FieldError id="pwd-new-error" error={pwdErrors.newPwd} />
                     </div>
                     <div>
-                      <Label className="mb-1 block text-xs text-muted-foreground">{t.settings.confirmNewPassword}</Label>
-                      <Input type="password" value={confirmPwd}
+                      <Label htmlFor="pwd-confirm" className="mb-1 block text-xs text-muted-foreground">{t.settings.confirmNewPassword}</Label>
+                      <Input id="pwd-confirm" type="password" value={confirmPwd}
                         onChange={(e) => { setConfirmPwd(e.target.value); setPwdErrors(prev => ({ ...prev, confirm: undefined })) }}
                         className="h-8 text-xs" placeholder={t.settings.confirmPasswordPlaceholder}
                         autoComplete="new-password"
@@ -1563,19 +1564,19 @@ export default function Settings() {
               <div className="space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <Label className="mb-1 block text-xs text-muted-foreground">{t.settings.aiBaseUrl}</Label>
-                    <Input value={aiBaseUrl} onChange={(e) => setAiBaseUrl(e.target.value)}
+                    <Label htmlFor="ai-base-url" className="mb-1 block text-xs text-muted-foreground">{t.settings.aiBaseUrl}</Label>
+                    <Input id="ai-base-url" value={aiBaseUrl} onChange={(e) => setAiBaseUrl(e.target.value)}
                       className="h-8 text-xs" placeholder="https://api.moonshot.cn/v1" />
                   </div>
                   <div>
-                    <Label className="mb-1 block text-xs text-muted-foreground">{t.settings.aiApiKey}</Label>
-                    <Input type="password" value={aiApiKey} onChange={(e) => setAiApiKey(e.target.value)}
+                    <Label htmlFor="ai-api-key" className="mb-1 block text-xs text-muted-foreground">{t.settings.aiApiKey}</Label>
+                    <Input id="ai-api-key" type="password" value={aiApiKey} onChange={(e) => setAiApiKey(e.target.value)}
                       className="h-8 text-xs"
                       placeholder={aiConfig?.has_key ? t.settings.apiKeyConfigured : "sk-..."} />
                   </div>
                   <div>
-                    <Label className="mb-1 block text-xs text-muted-foreground">{t.settings.aiModel}</Label>
-                    <Input value={aiModel} onChange={(e) => setAiModel(e.target.value)}
+                    <Label htmlFor="ai-model" className="mb-1 block text-xs text-muted-foreground">{t.settings.aiModel}</Label>
+                    <Input id="ai-model" value={aiModel} onChange={(e) => setAiModel(e.target.value)}
                       className="h-8 text-xs" placeholder="glm-4-plus / moonshot-v1-8k / deepseek-flash" />
                   </div>
                 </div>
@@ -1661,19 +1662,19 @@ export default function Settings() {
                 {/* API 配置 */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <Label className="mb-1 block text-xs text-muted-foreground">{t.settings.aiBaseUrl}</Label>
-                    <Input value={visionBaseUrl} onChange={(e) => setVisionBaseUrl(e.target.value)}
+                    <Label htmlFor="vision-base-url" className="mb-1 block text-xs text-muted-foreground">{t.settings.aiBaseUrl}</Label>
+                    <Input id="vision-base-url" value={visionBaseUrl} onChange={(e) => setVisionBaseUrl(e.target.value)}
                       className="h-8 text-xs" placeholder="https://open.bigmodel.cn/v1" />
                   </div>
                   <div>
-                    <Label className="mb-1 block text-xs text-muted-foreground">{t.settings.aiApiKey}</Label>
-                    <Input type="password" value={visionApiKey} onChange={(e) => setVisionApiKey(e.target.value)}
+                    <Label htmlFor="vision-api-key" className="mb-1 block text-xs text-muted-foreground">{t.settings.aiApiKey}</Label>
+                    <Input id="vision-api-key" type="password" value={visionApiKey} onChange={(e) => setVisionApiKey(e.target.value)}
                       className="h-8 text-xs"
                       placeholder={visionConfig?.has_key ? t.settings.apiKeyConfigured : "sk-..."} />
                   </div>
                   <div>
-                    <Label className="mb-1 block text-xs text-muted-foreground">{t.settings.aiModel}</Label>
-                    <Input value={visionModel} onChange={(e) => setVisionModel(e.target.value)}
+                    <Label htmlFor="vision-model" className="mb-1 block text-xs text-muted-foreground">{t.settings.aiModel}</Label>
+                    <Input id="vision-model" value={visionModel} onChange={(e) => setVisionModel(e.target.value)}
                       className="h-8 text-xs" placeholder={t.settings.visionModelPlaceholder} />
                   </div>
                 </div>
@@ -2039,7 +2040,9 @@ export default function Settings() {
               <p className="text-sm text-muted-foreground">{t.settings.tpSlAlertsDesc}</p>
             </CardHeader>
             <CardContent>
-              {tpSlConfig ? (
+              {tpSlError ? (
+                <ErrorState message={tpSlError} onRetry={reloadTpSlConfig} size="sm" />
+              ) : tpSlConfig ? (
                 <div className="space-y-4">
                   <div className="flex items-center gap-2">
                     <button

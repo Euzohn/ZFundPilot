@@ -165,7 +165,7 @@ export default function NotificationBell({
             "relative flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             className,
           )}
-          aria-label={t.notifications.open}
+          aria-label={count > 0 ? `${t.notifications.open} (${count})` : t.notifications.open}
         >
           <Bell className="h-[18px] w-[18px]" />
           {count > 0 && (
@@ -179,7 +179,7 @@ export default function NotificationBell({
         side={popoverSide}
         align={popoverAlign}
         sideOffset={8}
-        className="w-80 sm:w-96 p-0"
+        className="w-[calc(100vw-2rem)] p-0 sm:w-96"
       >
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <h2 className="text-sm font-semibold">{t.notifications.title}</h2>
@@ -198,9 +198,16 @@ export default function NotificationBell({
             <p className="px-4 py-6 text-center text-xs text-muted-foreground">…</p>
           )}
           {!loading && failed && (
-            <p className="px-4 py-6 text-center text-xs text-destructive">
-              {t.notifications.loadFailed}
-            </p>
+            <div className="flex flex-col items-center gap-2 px-4 py-6 text-center text-xs text-destructive">
+              <p>{t.notifications.loadFailed}</p>
+              <button
+                onClick={() => void loadItems()}
+                className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              >
+                <RefreshCw className="h-3 w-3" />
+                {t.components.retry}
+              </button>
+            </div>
           )}
           {!loading && !failed && groups.length === 0 && (
             <p className="px-4 py-6 text-center text-xs text-muted-foreground">

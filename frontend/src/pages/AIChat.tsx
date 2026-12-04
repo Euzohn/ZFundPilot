@@ -103,7 +103,7 @@ export default function AIChat() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-9rem)] md:h-[calc(100vh-8rem)] max-w-4xl mx-auto">
+    <div className="flex flex-col h-[calc(100dvh-9rem)] md:h-[calc(100dvh-8rem)] max-w-4xl mx-auto">
       {/* Header */}
       <div className="flex items-center justify-between gap-2 border-b pb-2 md:pb-3">
         <div className="flex items-center gap-2 min-w-0">
@@ -197,7 +197,7 @@ export default function AIChat() {
                             <button
                               type="button"
                               onClick={(e) => { e.stopPropagation(); setTitleInput(s.title); setEditingArchiveId(s.id) }}
-                              className="opacity-0 group-hover:opacity-100 shrink-0 rounded p-1 text-muted-foreground hover:text-primary hover:bg-primary/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98]"
+                              className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 shrink-0 rounded p-1 text-muted-foreground hover:text-primary hover:bg-primary/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98]"
                               title={t.aiChat.rename}
                             >
                               <Pencil className="h-3 w-3" />
@@ -205,7 +205,7 @@ export default function AIChat() {
                             <button
                               type="button"
                               onClick={(e) => { e.stopPropagation(); setDeletingArchiveId(s.id) }}
-                              className="opacity-0 group-hover:opacity-100 shrink-0 rounded p-1 text-muted-foreground hover:text-destructive hover:bg-destructive/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98]"
+                              className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 shrink-0 rounded p-1 text-muted-foreground hover:text-destructive hover:bg-destructive/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98]"
                               title={t.aiChat.deleteChat}
                             >
                               <X className="h-3.5 w-3.5" />
@@ -394,6 +394,7 @@ export default function AIChat() {
                 disabled={streaming || !input.trim()}
                 size="icon"
                 title={t.aiChat.send}
+                aria-label={t.aiChat.send}
                 className="shrink-0 h-8 w-8"
               >
                 {streaming ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
@@ -461,6 +462,7 @@ export default function AIChat() {
         open={deletingArchiveId !== null}
         onOpenChange={(open) => { if (!open) setDeletingArchiveId(null) }}
         title={t.aiChat.deleteChat}
+        description={t.aiChat.deleteChatDesc}
         tone="destructive"
         onConfirm={() => { if (deletingArchiveId) { handleDeleteArchived(deletingArchiveId); setDeletingArchiveId(null) } }}
       />

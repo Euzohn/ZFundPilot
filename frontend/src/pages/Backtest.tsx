@@ -347,6 +347,7 @@ export default function Backtest() {
                 </CardHeader>
                 <CardContent>
                   {chartData.length > 1 ? (
+                    <div role="img" aria-label={t.backtest.curve}>
                     <ResponsiveContainer width="100%" height={400}>
                       <ComposedChart data={chartData} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
@@ -418,6 +419,7 @@ export default function Backtest() {
                         />
                       </ComposedChart>
                     </ResponsiveContainer>
+                    </div>
                   ) : (
                     <EmptyState title={t.backtest.insufficientData} description={t.backtest.insufficientDataHint} />
                   )}

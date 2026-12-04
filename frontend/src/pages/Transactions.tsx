@@ -146,7 +146,7 @@ export default function Transactions() {
           title={t.transactions.title}
           icon={<ArrowLeftRight className="h-5 w-5" />}
           subheader={
-            <TabsList className="grid w-full grid-cols-5 sm:inline-flex sm:w-auto">
+            <TabsList className="flex w-full justify-start gap-1 overflow-x-auto [&>button]:shrink-0 sm:inline-flex sm:w-auto">
               <TabsTrigger value="form" className="gap-1.5">
                 <span className="relative">
                   <Plus className="h-4 w-4" />
@@ -701,10 +701,11 @@ function TransactionForm({ editingTx, prefill, onPrefillConsumed, onDone, onChec
           <div>
             <div className="flex gap-2">
               <div className="flex-1 max-w-[200px]">
-                <Label className="mb-1.5 block text-xs text-muted-foreground">
+                <Label htmlFor="tx-code" className="mb-1.5 block text-xs text-muted-foreground">
                   {action === "convert" ? t.transactions.convertFrom : t.transactions.fundCode}
                 </Label>
                 <Input
+                  id="tx-code"
                   value={code} onChange={(e) => { setCode(e.target.value); setFormErrors(prev => ({ ...prev, code: undefined })) }}
                   onBlur={handleCodeBlur}
                   placeholder={t.transactions.fundCodePlaceholder} className="h-9"
@@ -778,8 +779,8 @@ function TransactionForm({ editingTx, prefill, onPrefillConsumed, onDone, onChec
               </Select>
             </div>
             <div className="sm:col-span-2">
-              <Label className="mb-1.5 block text-xs text-muted-foreground">{t.transactions.tradeDate}</Label>
-              <Input type="date" value={date} onChange={(e) => { setDate(e.target.value); setFormErrors(prev => ({ ...prev, date: undefined })) }}
+              <Label htmlFor="tx-date" className="mb-1.5 block text-xs text-muted-foreground">{t.transactions.tradeDate}</Label>
+              <Input id="tx-date" type="date" value={date} onChange={(e) => { setDate(e.target.value); setFormErrors(prev => ({ ...prev, date: undefined })) }}
                 className="h-9"
                 aria-invalid={!!formErrors.date}
                 aria-describedby={formErrors.date ? "tx-date-error" : undefined}
@@ -796,8 +797,8 @@ function TransactionForm({ editingTx, prefill, onPrefillConsumed, onDone, onChec
               </div>
             </div>
             <div>
-              <Label className="mb-1.5 block text-xs text-muted-foreground">{t.common.channel}</Label>
-              <Select value={channel} onChange={(e) => setChannel(e.target.value)} className="h-9">
+              <Label htmlFor="tx-channel" className="mb-1.5 block text-xs text-muted-foreground">{t.common.channel}</Label>
+              <Select id="tx-channel" value={channel} onChange={(e) => setChannel(e.target.value)} className="h-9">
                 {channels.map((c) => <option key={c} value={c}>{c}</option>)}
               </Select>
             </div>
@@ -810,8 +811,8 @@ function TransactionForm({ editingTx, prefill, onPrefillConsumed, onDone, onChec
             {action === "buy" && (
               <>
                 <div>
-                  <Label className="mb-1.5 block text-xs text-muted-foreground">{t.transactions.amountYuan}</Label>
-                  <Input type="number" step="0.01" min="0" value={amount}
+                  <Label htmlFor="tx-amount" className="mb-1.5 block text-xs text-muted-foreground">{t.transactions.amountYuan}</Label>
+                  <Input id="tx-amount" type="number" step="0.01" min="0" value={amount}
                     onChange={(e) => { setAmount(e.target.value); setFormErrors(prev => ({ ...prev, amount: undefined })) }}
                     placeholder="0.00" className="h-9" autoFocus={!isEditing}
                     aria-invalid={!!formErrors.amount}
@@ -820,10 +821,10 @@ function TransactionForm({ editingTx, prefill, onPrefillConsumed, onDone, onChec
                   <FieldError id="tx-amount-error" error={formErrors.amount} />
                 </div>
                 <div>
-                  <Label className="mb-1.5 block text-xs text-muted-foreground">
+                  <Label htmlFor="tx-shares" className="mb-1.5 block text-xs text-muted-foreground">
                     {t.common.shares} <span className="text-primary">{t.transactions.editable}</span>
                   </Label>
-                  <Input type="number" step="0.01" value={shares || autoShares} onChange={(e) => setShares(e.target.value)} className="h-9" placeholder={autoShares || "—"} />
+                  <Input id="tx-shares" type="number" step="0.01" value={shares || autoShares} onChange={(e) => setShares(e.target.value)} className="h-9" placeholder={autoShares || "—"} />
                 </div>
               </>
             )}
@@ -917,11 +918,12 @@ function TransactionForm({ editingTx, prefill, onPrefillConsumed, onDone, onChec
             {/* 净值：买入/卖出/再投资需要，分红不需要 */}
             {action !== "dividend" && (
               <div>
-                <Label className="mb-1.5 block text-xs text-muted-foreground">
+                <Label htmlFor="tx-nav" className="mb-1.5 block text-xs text-muted-foreground">
                   {action === "convert" ? t.transactions.fromNav : t.transactions.tradeNav}
                 </Label>
                 <div className="relative">
                   <Input
+                    id="tx-nav"
                     type="number" step="0.0001" min="0" value={nav}
                     onChange={(e) => { setNav(e.target.value); setNavNotFound(false) }}
                     placeholder={navLoading ? t.transactions.querying : "0.0000"}
@@ -939,11 +941,11 @@ function TransactionForm({ editingTx, prefill, onPrefillConsumed, onDone, onChec
             {/* 手续费：买入/卖出需要，分红/再投资不需要 */}
             {action !== "dividend" && action !== "reinvest" && (
               <div>
-                <Label className="mb-1.5 block text-xs text-muted-foreground">
+                <Label htmlFor="tx-fee" className="mb-1.5 block text-xs text-muted-foreground">
                   {action === "convert" ? t.transactions.fromFeeYuan : t.transactions.feeYuan}
                   {feeCalcLoading && <Loader2 className="inline ml-1 h-3 w-3 animate-spin" />}
                 </Label>
-                <Input type="number" step="0.01" min="0" value={fee} onChange={(e) => handleFeeChange(e.target.value)} className="h-9" />
+                <Input id="tx-fee" type="number" step="0.01" min="0" value={fee} onChange={(e) => handleFeeChange(e.target.value)} className="h-9" />
                 {feeCalcResult && (
                   <FeeBreakdownCard result={feeCalcResult} action={(action === "sell" || action === "convert") ? "sell" : "buy"} />
                 )}
@@ -1023,12 +1025,12 @@ function TransactionForm({ editingTx, prefill, onPrefillConsumed, onDone, onChec
           {/* ── 自定义渠道 / 备注 ── */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <Label className="mb-1.5 block text-xs text-muted-foreground">{t.transactions.customChannel}</Label>
-              <Input value={customChannel} onChange={(e) => setCustomChannel(e.target.value)} placeholder={t.transactions.customChannelPlaceholder} className="h-9" />
+              <Label htmlFor="tx-custom-channel" className="mb-1.5 block text-xs text-muted-foreground">{t.transactions.customChannel}</Label>
+              <Input id="tx-custom-channel" value={customChannel} onChange={(e) => setCustomChannel(e.target.value)} placeholder={t.transactions.customChannelPlaceholder} className="h-9" />
             </div>
             <div>
-              <Label className="mb-1.5 block text-xs text-muted-foreground">{t.transactions.remarkOptional}</Label>
-              <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.transactions.remarkPlaceholder} className="h-9" />
+              <Label htmlFor="tx-note" className="mb-1.5 block text-xs text-muted-foreground">{t.transactions.remarkOptional}</Label>
+              <Input id="tx-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.transactions.remarkPlaceholder} className="h-9" />
             </div>
           </div>
 
@@ -1281,7 +1283,7 @@ function TransactionList({ onEdit, onViewFund }: { onEdit: (tx: Transaction) => 
                 const fund = funds[tx.fund_code]
                 return (
                   <TableRow key={tx.id} onClick={() => setViewingTx(tx)} className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                    tabIndex={0} role="button"
+                    tabIndex={0}
                     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setViewingTx(tx) } }}>
                     <TableCell className="text-xs text-muted-foreground">{tx.id}</TableCell>
                     <TableCell>{tx.date}</TableCell>
@@ -1336,10 +1338,10 @@ function TransactionList({ onEdit, onViewFund }: { onEdit: (tx: Transaction) => 
                     <TableCell className="text-sm text-muted-foreground">{tx.note}</TableCell>
                     <TableCell>
                       <div className="flex gap-1">
-                        <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); onEdit(tx) }} title={t.common.edit}>
+                        <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); onEdit(tx) }} title={t.common.edit} aria-label={t.common.edit}>
                           <Pencil className="h-4 w-4 text-primary" />
                         </Button>
-                        <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); setConfirmDeleteId(tx.id!) }} title={t.common.delete}>
+                        <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); setConfirmDeleteId(tx.id!) }} title={t.common.delete} aria-label={t.common.delete}>
                           <Trash2 className="h-4 w-4 text-destructive" />
                         </Button>
                       </div>
@@ -1849,25 +1851,25 @@ function AutoInvestPlansPanel({ prefillCode, prefillChannel, onPrefillConsumed }
       />
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="overflow-hidden sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{editingPlan ? t.transactions.editPlan : t.transactions.addPlan}</DialogTitle>
             <DialogDescription>
               {t.transactions.planDialogDesc}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-2">
+          <div className="max-h-[calc(90dvh-11rem)] space-y-4 overflow-y-auto py-2 pr-1">
             <div className="space-y-1.5">
-              <Label>{t.transactions.fundCode}</Label>
-              <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder={t.transactions.fundCodePlaceholder} />
+              <Label htmlFor="plan-code">{t.transactions.fundCode}</Label>
+              <Input id="plan-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder={t.transactions.fundCodePlaceholder} />
             </div>
             <div className="space-y-1.5">
-              <Label>{t.transactions.amountPerRunYuan}</Label>
-              <Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="1000" min="0" step="0.01" />
+              <Label htmlFor="plan-amount">{t.transactions.amountPerRunYuan}</Label>
+              <Input id="plan-amount" type="number" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="1000" min="0" step="0.01" />
             </div>
             <div className="space-y-1.5">
-              <Label>{t.transactions.cadence}</Label>
-              <Select value={cadence} onChange={(e) => setCadence(e.target.value)}>
+              <Label htmlFor="plan-cadence">{t.transactions.cadence}</Label>
+              <Select id="plan-cadence" value={cadence} onChange={(e) => setCadence(e.target.value)}>
                 <option value="daily">{t.transactions.everyTradingDay}</option>
                 <option value="week">{t.transactions.weekly}</option>
                 <option value="biweek">{t.transactions.biweekly}</option>
@@ -1876,20 +1878,20 @@ function AutoInvestPlansPanel({ prefillCode, prefillChannel, onPrefillConsumed }
             </div>
             {cadence === "week" || cadence === "biweek" ? (
               <div className="space-y-1.5">
-                <Label>{t.transactions.dayOfWeekLabel}</Label>
-                <Select value={dayOfWeek} onChange={(e) => setDayOfWeek(e.target.value)}>
+                <Label htmlFor="plan-dow">{t.transactions.dayOfWeekLabel}</Label>
+                <Select id="plan-dow" value={dayOfWeek} onChange={(e) => setDayOfWeek(e.target.value)}>
                   {t.transactions.weekdays.map((d, i) => (<option key={i} value={String(i)}>{d}</option>))}
                 </Select>
               </div>
             ) : cadence === "month" ? (
               <div className="space-y-1.5">
-                <Label>{t.transactions.dayOfMonthLabel}</Label>
-                <Input type="number" value={dayOfMonth} onChange={(e) => setDayOfMonth(e.target.value)} min="1" max="31" />
+                <Label htmlFor="plan-dom">{t.transactions.dayOfMonthLabel}</Label>
+                <Input id="plan-dom" type="number" value={dayOfMonth} onChange={(e) => setDayOfMonth(e.target.value)} min="1" max="31" />
               </div>
             ) : null}
             <div className="space-y-1.5">
-              <Label>{t.transactions.feeStrategy}</Label>
-              <Select value={feeMode} onChange={(e) => setFeeMode(e.target.value as "auto" | "free")}>
+              <Label htmlFor="plan-fee-mode">{t.transactions.feeStrategy}</Label>
+              <Select id="plan-fee-mode" value={feeMode} onChange={(e) => setFeeMode(e.target.value as "auto" | "free")}>
                 <option value="auto">{t.transactions.feeModeAuto}</option>
                 <option value="free">{t.transactions.feeModeFree}</option>
               </Select>
@@ -1898,15 +1900,15 @@ function AutoInvestPlansPanel({ prefillCode, prefillChannel, onPrefillConsumed }
               </p>
             </div>
             <div className="space-y-1.5">
-              <Label>{t.common.channel}</Label>
-              <Select value={channel} onChange={(e) => setChannel(e.target.value)}>
+              <Label htmlFor="plan-channel">{t.common.channel}</Label>
+              <Select id="plan-channel" value={channel} onChange={(e) => setChannel(e.target.value)}>
                 <option value="">{t.transactions.notSpecified}</option>
                 {channels.map((c) => (<option key={c} value={c}>{c}</option>))}
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>{t.common.note}</Label>
-              <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.transactions.autoInvest} />
+              <Label htmlFor="plan-note">{t.common.note}</Label>
+              <Input id="plan-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.transactions.autoInvest} />
             </div>
           </div>
           <DialogFooter>

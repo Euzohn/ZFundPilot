@@ -278,7 +278,7 @@ export default function Returns() {
       <PageHeader title={t.returns.title} icon={<TrendingUp className="h-5 w-5" />} />
 
       {/* Metrics — 详细指标，不与总览重复 */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 md:gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 md:gap-4">
         <Card className="card-hover"><CardContent className="p-4 md:p-5">
           <p className="text-xs font-medium text-muted-foreground">{t.returns.holdingCost}</p>
           <p className="mt-1 text-lg md:text-xl font-bold tabular-nums">{money(summary.total_cost)}</p>
@@ -298,13 +298,13 @@ export default function Returns() {
           </p>
           <p className={`mt-1 text-lg md:text-xl font-bold tabular-nums ${pnlColor(summary.annualized_return)}`}>{pct(summary.annualized_return)}</p>
         </CardContent></Card>
-        <Card className="card-hover"><CardContent className="p-4 md:p-5">
+        <Card className="card-hover col-span-2 sm:col-span-1"><CardContent className="p-4 md:p-5">
           <p className="text-xs font-medium text-muted-foreground">{t.returns.buySellDividend}</p>
-          <p className="mt-1 text-sm md:text-base font-bold tabular-nums">
+          <p className="mt-1 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-sm md:text-base font-bold tabular-nums">
             <span className="text-primary">{money(summary.total_buy)}</span>
-            <span className="text-muted-foreground mx-1">/</span>
+            <span className="text-muted-foreground">/</span>
             <span className="text-warning">{money(summary.total_sell)}</span>
-            <span className="text-muted-foreground mx-1">/</span>
+            <span className="text-muted-foreground">/</span>
             <span className="text-info">{money(summary.total_dividend)}</span>
           </p>
         </CardContent></Card>
@@ -366,6 +366,7 @@ export default function Returns() {
             {chartView === "calendar" ? (
               <PnLCalendar data={dailyDiffs} mode={pnlMode} />
             ) : (
+              <div role="img" aria-label={t.returns.pnlFluctuation}>
               <ResponsiveContainer width="100%" height={pnlMode === "day" ? 200 : 240}>
                 <BarChart data={pnlData} margin={{ left: 10, right: 10, top: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
@@ -379,6 +380,7 @@ export default function Returns() {
                   ))}
                 </BarChart>
               </ResponsiveContainer>
+              </div>
             )}
           </CardContent>
         </Card>
@@ -424,6 +426,7 @@ export default function Returns() {
           {curveLoading ? <LoadingState size="sm" /> : curveError ? (
             <ErrorState message={curveError} onRetry={reloadCurve} size="sm" />
           ) : filteredCurve.length >= 2 ? (
+            <div role="img" aria-label={t.returns.portfolioCurve}>
             <ResponsiveContainer width="100%" height={300}>
               <ComposedChart data={filteredCurve} margin={{ left: 10, right: 5, top: 5 }}>
                 <defs>
@@ -451,6 +454,7 @@ export default function Returns() {
                 ))}
               </ComposedChart>
             </ResponsiveContainer>
+            </div>
           ) : (
             <p className="py-12 text-center text-sm text-muted-foreground">
               {t.returns.curveNoDataHint}
@@ -544,6 +548,7 @@ export default function Returns() {
             </div>
           </CardHeader>
           <CardContent>
+            <div role="img" aria-label={t.returns.returnRanking}>
             <ResponsiveContainer width="100%" height={Math.max(200, chartRows.length * 36)}>
               <BarChart data={chartRows} layout="vertical" margin={{ left: 10, right: 40, top: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" />
@@ -558,6 +563,7 @@ export default function Returns() {
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
+            </div>
           </CardContent>
         </Card>
       )}

@@ -412,7 +412,7 @@ ZFundPilot/
 ### 弹窗与移动端
 
 - `components/ui/dialog.tsx` / `alert-dialog.tsx` 统一 `max-h-[90dvh]` + `overflow-y-auto` + `w-[calc(100%-1.5rem)]`；长表单弹窗（如定投新建/编辑）在 `DialogContent` 上用 `overflow-hidden`，内部内容区 `max-h-[calc(90dvh-11rem)] overflow-y-auto`，让标题与底部按钮常驻
-- 页面高度用 `dvh` 而非 `vh`（如 AIChat `100dvh`），`index.html` viewport 带 `interactive-widget=resizes-content`，避免移动端软键盘遮挡输入区
+- 页面高度用 `dvh` 而非 `vh`（如 AIChat `100dvh`），`index.html` viewport 带 `interactive-widget=resizes-content`，避免移动端软键盘遮挡输入区；AIChat 外层用 `.ai-chat-shell` 精确扣减移动顶栏、页面内边距与安全区，不要再用固定 `9rem`/`8rem`（会多扣出大片底部空白）
 - 移动端 Tabs 用 `flex overflow-x-auto [&>button]:shrink-0` 横向滚动，不强行等分；纯图标 Tab 必须补 `aria-label`
 - 指标卡金额用 `min-w-0` + `truncate`（`MetricCard` 已内置），多金额串用 `flex flex-wrap`
 
@@ -601,6 +601,8 @@ cd frontend && npx tsc --noEmit   # 前端类型检查
 - style: 弱化布局层次阴影——`.sidebar-glass` / `.page-header-glass`（亮/暗）去掉外投影，仅保留 1px `--border` 分隔线与内高光。此前桌面侧边栏右投影、吸顶标题栏下投影叠在正文上，形成左侧+顶部的暗边，让主内容区看起来凹陷；玻璃质感（半透明底 + `backdrop-filter`）保留。纯 CSS，无依赖变更
 
 - style: 无障碍、响应式与首页视觉收尾（33 文件）——① 语义色/对比度：修正浅色 warning/info/success 文本 token，gain/loss 浅色使用高饱和深色、暗色使用高饱和亮色，9–10px 辅助文字提升至 11px；② 移动端：首次手机访问默认网格卡片（已保存视图优先）、交易流水移动卡片、Tabs/筛选换行不裁切、移动抽屉补主题/语言、首页恢复主题切换、移除首页局部涨跌色覆盖并恢复全站涨跌主题一致、`100dvh` + PWA 安全区；③ 可访问性：搜索/筛选补可访问名称，图标按钮补标签，空状态与辅助文字提亮，登录页改产品 Logo；④ 首页：浅色改为完整蓝图控制台（蓝色主轴/网格/背景水印/深色大字），主盈亏与快捷入口/数据健康分区，净值日期、持仓数与版本号各保留一处并移除重复展示，空分布显示明确空状态。新增首页缺省标签、首页主题入口、空分布、移动导航与持仓视图偏好回归测试，前端全量 300，tsc/build 通过；CHANGELOG、README 中英同步。无依赖变更
+
+- fix: AIChat 输入区下方留白过大——外层高度从固定 `calc(100dvh-9rem)` / `md:calc(100dvh-8rem)` 改为 `.ai-chat-shell`，按 Layout 实际占位精确扣减（移动顶栏 `3.5rem` + 上下内边距 `1rem` + 安全区 `env()`，桌面 `3rem`）。此前比实际占用多扣约 `3.5rem`/`5rem`，实测移动/桌面分别空出约 50px/74px；现在输入区贴到内容区底部，仅保留页面内边距，消息区自动变高。无头 Chrome 实测输入区底部与内容区底部齐平。纯 CSS，无依赖变更
 
 ### [0.30.0] - 2026-12-04
 

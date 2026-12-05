@@ -504,6 +504,19 @@ html, body {
 .safe-content-bottom {
   padding-bottom: max(1rem, env(safe-area-inset-bottom));
 }
+/* AI 对话页：精确填满 Layout 内容区（移动顶栏 + 页面内边距 + 安全区）。
+   此前固定扣 9rem/8rem，比实际占用多扣 3.5rem/5rem，输入区下方留下大片空白。 */
+.ai-chat-shell {
+  height: calc(
+    100dvh - 3.5rem - env(safe-area-inset-top) - 1rem
+      - max(1rem, env(safe-area-inset-bottom))
+  );
+}
+@media (min-width: 768px) {
+  .ai-chat-shell {
+    height: calc(100dvh - 3rem);
+  }
+}
 
 /* Home terminal shell: same identity, but theme-aware surfaces and text. */
 .home-shell {

@@ -103,7 +103,7 @@ export default function AIChat() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100dvh-9rem)] md:h-[calc(100dvh-8rem)] max-w-4xl mx-auto">
+    <div className="ai-chat-shell flex flex-col max-w-4xl mx-auto">
       {/* Header */}
       <div className="flex items-center justify-between gap-2 border-b pb-2 md:pb-3">
         <div className="flex items-center gap-2 min-w-0">

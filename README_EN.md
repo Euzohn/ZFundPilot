@@ -18,7 +18,7 @@
 
 <div align="center">
   <img src="assets/readme/screenshots_en/home.webp" alt="Home Portal" width="90%">
-  <p><b>Home Portal</b> — Dark tactical terminal style, key metrics + quick navigation + system status</p>
+  <p><b>Home Portal</b> — Responsive blueprint-console style with portfolio P&L, launch modules, and data status</p>
   <br>
   <img src="assets/readme/screenshots_en/overview.webp" alt="Portfolio Overview" width="90%">
   <p><b>Portfolio Overview</b> — Cost, market value, P&L at a glance + asset/channel/sector distribution charts + data status hint (latest formal NAV date, funds with NAV to review, T+1 pending transaction count)</p>
@@ -179,6 +179,7 @@ See [DEPLOY.md](DEPLOY.md) for detailed deployment guide.
 - **Language Switch** — Full UI supports Chinese/English toggle, switch from sidebar, data format (¥/$) adapts automatically
 - **Color Theme Switch** — Toggle between "Green-up/Red-down (International)" and "Red-up/Green-down (A-share)"
 - **Dark Mode** — light/dark/system three-way toggle, defaults to system preference
+- **Responsive & Accessible** — Optimized down to 320px; positions and transaction logs use mobile card layouts, tabs and filter bars wrap without clipping; includes PWA safe areas, keyboard focus, accessible control names, high-contrast semantic colors, and sign-plus-color P&L cues
 - **Channel Color Customization** — Preset palette + custom color picker, synced server-side
 - **Custom Keyword Mapping** — Sector/type classification rules are user-editable, synced across devices
 

@@ -85,7 +85,7 @@ ZFundPilot/
 ├── frontend/src/            # React 前端
 │   ├── App.tsx              # 路由（/ → Home 独立页，其余在 Layout 内）
 │   ├── pages/               # 17 个页面
-│   │   ├── Home.tsx         # 首页（brutalist 战术终端风格，中英双语切换）
+│   │   ├── Home.tsx         # 首页（响应式蓝图控制台：核心盈亏/快捷入口/数据健康，中英双语）
 │   │   ├── Overview.tsx     # 组合总览
 │   │   ├── Transactions.tsx # 交易管理（录入/流水/CSV/定投计划/截图导入）
 │   │   ├── Proposals.tsx    # 待确认提案（Agent 提案审批 + 详情 + 侧边栏角标）
@@ -599,6 +599,8 @@ cd frontend && npx tsc --noEmit   # 前端类型检查
 - style: 全站 UI/体验走查（P0–P2，前端 26 文件）——① 移动端：`Dialog`/`AlertDialog` 统一 `max-h-[90dvh]` + 滚动 + 小屏宽度，定投弹窗内容区独立滚动、按钮常驻；AIChat `100dvh` + viewport `interactive-widget=resizes-content`；Home 标题/logo、Returns 指标卡、Overview 指标卡、FundDetail 头部操作按钮响应式；Transactions/Settings/FundCompare 移动 Tabs 横向滚动；Screener 增加 50 条/页分页。② 暗色：`--destructive` 提亮至 `0 84% 60%`、前景 `0 0% 10%`，gain/loss 600/700 暗色提亮且 CN 配色交换语义。③ 错误态/交互：Risk 风险分布、FundDetail 交易/净值、Settings 止盈止损补 `ErrorState` + 重试；NotificationBell 失败可重试、小屏宽度收敛、`aria-label` 含未读数；NavUpdate 本地 `submitting` 防重复 + 失败行内可见；Proposals 刷新遮罩；AIChat 归档操作触屏常显、删除确认补说明。④ 可访问性：Screener chip `focus-within`、FundCompare 图标 Tab `aria-label`、图表 `role="img"` + `aria-label`、Overview 饼图 `Legend`、`SortHeader` 恢复 `columnheader`、移除表格行 `role="button"`、表单 `htmlFor`/`id`、图标按钮 `aria-label`。复查补充：NavUpdate「更新全部」按钮自启动请求返回起保持禁用，直到下一次状态轮询确认，堵住请求已返回、轮询未确认 `running` 的窗口内重复点击触发后端 409 并误报「启动失败」的路径；FundCompare 相关系数高饱和格文字改主题感知（亮色深字/暗色白字）。已知限制：Screener 的收益/回撤/规模等排序是前端对当前页数据排序（后端按代码分页），跨页不保证全局有序，属既有设计。前端全量 290→292、tsc/build 干净；CHANGELOG 已记。无依赖变更
 
 - style: 弱化布局层次阴影——`.sidebar-glass` / `.page-header-glass`（亮/暗）去掉外投影，仅保留 1px `--border` 分隔线与内高光。此前桌面侧边栏右投影、吸顶标题栏下投影叠在正文上，形成左侧+顶部的暗边，让主内容区看起来凹陷；玻璃质感（半透明底 + `backdrop-filter`）保留。纯 CSS，无依赖变更
+
+- style: 无障碍、响应式与首页视觉收尾（33 文件）——① 语义色/对比度：修正浅色 warning/info/success 文本 token，gain/loss 浅色使用高饱和深色、暗色使用高饱和亮色，9–10px 辅助文字提升至 11px；② 移动端：持仓默认网格卡片、交易流水移动卡片、Tabs/筛选换行不裁切、移动抽屉补主题/语言、`100dvh` + PWA 安全区；③ 可访问性：搜索/筛选补可访问名称，图标按钮补标签，空状态与辅助文字提亮，登录页改产品 Logo；④ 首页：浅色改为完整蓝图控制台（蓝色主轴/网格/背景水印/深色大字），主盈亏与快捷入口/数据健康分区，移除重复的净值日期、持仓数与版本号，空分布显示明确空状态。新增首页缺省标签、空分布与移动导航回归测试，前端全量 295，tsc/build 通过；CHANGELOG、README 中英同步。无依赖变更
 
 ### [0.30.0] - 2026-12-04
 

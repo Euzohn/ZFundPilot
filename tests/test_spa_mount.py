@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from starlette.responses import PlainTextResponse
 from starlette.routing import Match
 
-from zfundpilot.api import _SpaMount
+from zfundpilot.api import _SpaMount, _SpaStaticFiles
 
 
 async def _spa_app(scope, receive, send) -> None:
@@ -60,3 +60,26 @@ def test_post_only_api_route_returns_405_with_spa_mount():
     resp = client.get("/dashboard")
     assert resp.status_code == 200
     assert resp.text == "spa"
+
+
+def test_history_route_refresh_falls_back_to_index(tmp_path):
+    (tmp_path / "index.html").write_text("spa", encoding="utf-8")
+    app = FastAPI()
+
+    @app.get("/api/ping")
+    def ping() -> dict:
+        return {"ok": True}
+
+    app.mount("/", _SpaMount("/", _SpaStaticFiles(directory=tmp_path, html=True)))
+    client = TestClient(app)
+
+    # 浏览器直接打开/刷新前端子路径时，应拿到 index.html 交给 BrowserRouter。
+    for path in ("/overview", "/fund/000001", "/transactions?tab=list"):
+        resp = client.get(path, headers={"Accept": "text/html"})
+        assert resp.status_code == 200
+        assert resp.text == "spa"
+
+    # 缺失的静态资源不能误吞成 HTML。
+    assert client.get("/assets/missing.js").status_code == 404
+    # API 仍绕过 SPA 回退，保持真实 404。
+    assert client.get("/api/missing").status_code == 404

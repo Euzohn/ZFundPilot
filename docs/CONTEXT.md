@@ -199,7 +199,7 @@ ZFundPilot/
 - Agent token 临期提示: 设置页令牌列表在 `expires_at` 未来 7 天内显示「即将过期」徽章（前端本地判断，不影响后端鉴权与过期语义）
 - 启动: `@app.lifespan` → `db.init_db()` + T+1 历史修复（一次性）+ `scheduler.init_scheduler()`；把遗留刷新任务标为 `interrupted`，并把过期提案标为 `expired`
 - 关闭: lifespan 退出 → `scheduler.shutdown_scheduler()`
-- 静态文件: 生产模式挂载 `frontend/dist/` 到 `/`
+- 静态文件: 生产模式挂载 `frontend/dist/` 到 `/`；`_SpaStaticFiles` 对未命中且接受 HTML 的导航请求回退 `index.html`（History 路由直接打开/刷新），`/api/*` 与缺失 JS/CSS 不进入回退
 - i18n 序列化: `/api/risk` flags 和 `/api/rebalance` advice 输出 `code`+`params`，前端 `backendLabels.ts` 按 code 翻译
 - 自选列表: `POST/GET/DELETE /api/watchlist`，加入时自动获取基金 meta 并 upsert 到 `funds` 表；写操作下沉到 `watchlist_service`，网页与 Agent 共用幂等/revision/审计
 - Agent 接入: `/api/agent/tokens` 管理 token；`/api/agent/tools/*` 只读工具 + 受控写（自选、刷新任务、回测任务、账本提案、可信单笔直记），独立中间件鉴权 + scope + 限流
@@ -387,6 +387,7 @@ ZFundPilot/
 
 ### 路由（App.tsx）
 
+- 使用 `BrowserRouter`（History 路由），地址不带 `#`；生产环境由 FastAPI 的 SPA 静态回退保证子路径直接打开/刷新可用
 - `/` → `<Home />`（独立全屏页，不在 Layout 内，无侧边栏）
 - `/overview`、`/transactions`、`/nav`、`/positions`、`/returns`、`/risk`、`/compare`、`/screener`、`/valuation`、`/watchlist`、`/backtest`、`/ai`、`/settings` → 在 `<Layout />` 内（含侧边栏）
 - 页面内 Tab 状态同步到 `?tab=` 查询参数（`useTabParam` hook，`replace` 写入，白名单校验），刷新/分享/前进后退可恢复 Tab
@@ -596,6 +597,7 @@ cd frontend && npx tsc --noEmit   # 前端类型检查
 
 ### [Unreleased]
 
+- changed: 前端路由从 Hash 模式切到 History 模式，地址由 `/#/overview` 改为 `/overview`；FastAPI 对未命中的 HTML 导航回退 `index.html`，直接打开/刷新子路径不再 404，`/api/*` 与缺失静态资源仍返回真实 404。新增生产挂载组合回归测试，无依赖变更
 - style: 全站 UI/体验走查（P0–P2，前端 26 文件）——① 移动端：`Dialog`/`AlertDialog` 统一 `max-h-[90dvh]` + 滚动 + 小屏宽度，定投弹窗内容区独立滚动、按钮常驻；AIChat `100dvh` + viewport `interactive-widget=resizes-content`；Home 标题/logo、Returns 指标卡、Overview 指标卡、FundDetail 头部操作按钮响应式；Transactions/Settings/FundCompare 移动 Tabs 横向滚动；Screener 增加 50 条/页分页。② 暗色：`--destructive` 提亮至 `0 84% 60%`、前景 `0 0% 10%`，gain/loss 600/700 暗色提亮且 CN 配色交换语义。③ 错误态/交互：Risk 风险分布、FundDetail 交易/净值、Settings 止盈止损补 `ErrorState` + 重试；NotificationBell 失败可重试、小屏宽度收敛、`aria-label` 含未读数；NavUpdate 本地 `submitting` 防重复 + 失败行内可见；Proposals 刷新遮罩；AIChat 归档操作触屏常显、删除确认补说明。④ 可访问性：Screener chip `focus-within`、FundCompare 图标 Tab `aria-label`、图表 `role="img"` + `aria-label`、Overview 饼图 `Legend`、`SortHeader` 恢复 `columnheader`、移除表格行 `role="button"`、表单 `htmlFor`/`id`、图标按钮 `aria-label`。复查补充：NavUpdate「更新全部」按钮自启动请求返回起保持禁用，直到下一次状态轮询确认，堵住请求已返回、轮询未确认 `running` 的窗口内重复点击触发后端 409 并误报「启动失败」的路径；FundCompare 相关系数高饱和格文字改主题感知（亮色深字/暗色白字）。已知限制：Screener 的收益/回撤/规模等排序是前端对当前页数据排序（后端按代码分页），跨页不保证全局有序，属既有设计。前端全量 290→292、tsc/build 干净；CHANGELOG 已记。无依赖变更
 
 - style: 弱化布局层次阴影——`.sidebar-glass` / `.page-header-glass`（亮/暗）去掉外投影，仅保留 1px `--border` 分隔线与内高光。此前桌面侧边栏右投影、吸顶标题栏下投影叠在正文上，形成左侧+顶部的暗边，让主内容区看起来凹陷；玻璃质感（半透明底 + `backdrop-filter`）保留。纯 CSS，无依赖变更

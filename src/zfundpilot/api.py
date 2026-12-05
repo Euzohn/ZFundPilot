@@ -44,9 +44,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.security import HTTPBearer
+from fastapi.staticfiles import StaticFiles
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
+from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.routing import Match, Mount
+from starlette.types import Scope
 
 from . import __version__ as APP_VERSION
 from . import (
@@ -6281,13 +6284,31 @@ class _SpaMount(Mount):
         return super().matches(scope)
 
 
-if os.path.isdir(_frontend_dist):
-    from fastapi.staticfiles import StaticFiles
+class _SpaStaticFiles(StaticFiles):
+    """静态文件优先，未命中的浏览器页面请求回退到 ``index.html``。
 
+    History 路由（如 ``/overview``）刷新时并不存在同名静态文件。若直接返回
+    404，用户会看到服务器错误页而无法重新进入 React 应用；这里仅对接受 HTML
+    的 GET/HEAD 请求回退，缺失的 JS/CSS 等资源仍正常返回 404。
+    """
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        try:
+            return await super().get_response(path, scope)
+        except StarletteHTTPException as exc:
+            if exc.status_code != 404:
+                raise
+            accept = Headers(scope=scope).get("accept", "").lower()
+            if "text/html" not in accept:
+                raise
+            return await super().get_response("index.html", scope)
+
+
+if os.path.isdir(_frontend_dist):
     app.routes.append(
         _SpaMount(
             "/",
-            StaticFiles(directory=_frontend_dist, html=True),
+            _SpaStaticFiles(directory=_frontend_dist, html=True),
             name="frontend",
         )
     )

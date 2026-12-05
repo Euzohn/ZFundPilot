@@ -73,7 +73,7 @@ uvicorn zfundpilot.api:app --host 0.0.0.0 --port 8000
 
 浏览器打开 http://localhost:8000 ，FastAPI 同时提供 API 和前端页面。
 
-> 启动时如果检测到 `frontend/dist/` 存在，会自动挂载为静态文件服务。
+> 启动时如果检测到 `frontend/dist/` 存在，会自动挂载为静态文件服务。前端使用 History 路由，FastAPI 会对 `/overview`、`/fund/:code` 等未命中静态文件的 HTML 导航请求回退到 `index.html`，因此直接打开或刷新子路径不会 404；缺失的静态资源与 `/api/*` 路径仍返回真实 404。
 
 ### 2.3 后台运行（macOS / Linux）
 

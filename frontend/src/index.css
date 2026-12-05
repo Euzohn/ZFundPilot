@@ -62,11 +62,11 @@
     /* 涨跌颜色（国际惯例：gain=绿, loss=红） */
     --gain-50: #f0fdf4; --gain-100: #dcfce7; --gain-200: #bbf7d0;
     --gain-300: #86efac; --gain-400: #4ade80; --gain-500: #22c55e;
-    --gain-600: #16a34a; --gain-700: #15803d; --gain-800: #166534;
+    --gain-600: #16a34a; --gain-700: #047857; --gain-800: #065f46;
     --gain-900: #14532d; --gain-950: #052e16;
     --loss-50: #fef2f2; --loss-100: #fee2e2; --loss-200: #fecaca;
     --loss-300: #fca5a5; --loss-400: #f87171; --loss-500: #ef4444;
-    --loss-600: #dc2626; --loss-700: #b91c1b; --loss-800: #991b1b;
+    --loss-600: #dc2626; --loss-700: #c81e1e; --loss-800: #991b1b;
     --loss-900: #7f1d1d; --loss-950: #450a0a;
   }
 
@@ -74,11 +74,11 @@
   .color-theme-cn {
     --gain-50: #fef2f2; --gain-100: #fee2e2; --gain-200: #fecaca;
     --gain-300: #fca5a5; --gain-400: #f87171; --gain-500: #ef4444;
-    --gain-600: #dc2626; --gain-700: #b91c1c; --gain-800: #991b1b;
+    --gain-600: #dc2626; --gain-700: #c81e1e; --gain-800: #991b1b;
     --gain-900: #7f1d1d; --gain-950: #450a0a;
     --loss-50: #f0fdf4; --loss-100: #dcfce7; --loss-200: #bbf7d0;
     --loss-300: #86efac; --loss-400: #4ade80; --loss-500: #22c55e;
-    --loss-600: #16a34a; --loss-700: #15803d; --loss-800: #166534;
+    --loss-600: #16a34a; --loss-700: #047857; --loss-800: #065f46;
     --loss-900: #14532d; --loss-950: #052e16;
   }
 
@@ -128,18 +128,18 @@
     --chart-8: 248 53% 65%;
 
     /* 暗色下 600/700 档在深色背景上对比不足，统一提亮；CN 配色在下方再交换 */
-    --gain-600: #4ade80;
-    --gain-700: #86efac;
-    --loss-600: #f87171;
-    --loss-700: #fca5a5;
+    --gain-600: #22c55e;
+    --gain-700: #22c55e;
+    --loss-600: #ef4444;
+    --loss-700: #ef4444;
   }
 
   /* 国内惯例（红涨绿跌）在暗色下同样保持语义：涨=红、跌=绿 */
   .dark.color-theme-cn {
-    --gain-600: #f87171;
-    --gain-700: #fca5a5;
-    --loss-600: #4ade80;
-    --loss-700: #86efac;
+    --gain-600: #ef4444;
+    --gain-700: #ef4444;
+    --loss-600: #22c55e;
+    --loss-700: #22c55e;
   }
 }
 
@@ -507,24 +507,45 @@ html, body {
 
 /* Home terminal shell: same identity, but theme-aware surfaces and text. */
 .home-shell {
-  --home-bg: 210 30% 97%;
+  --home-bg: 210 30% 96%;
   --home-fg: 222 47% 11%;
-  --home-muted: 215 20% 35%;
-  --home-strong: 220 30% 18%;
+  --home-muted: 215 18% 38%;
+  --home-strong: 222 47% 11%;
   --home-panel: 0 0% 100%;
-  --home-border: 220 15% 78%;
+  --home-border: 220 15% 80%;
   --home-skeleton: 220 15% 86%;
+  --home-hero-bg: 214 100% 98%;
+  --home-hero-fg: 222 47% 11%;
+  --home-hero-muted: 215 19% 39%;
+  --home-hero-border: 217 55% 82%;
+  --home-accent: 221 83% 43%;
+  --gain-700: #047857;
+  --loss-700: #c81e1e;
+  --brand-accent: 221 83% 43%;
   background-color: hsl(var(--home-bg));
+  background-image:
+    linear-gradient(hsl(var(--home-fg) / 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(var(--home-fg) / 0.035) 1px, transparent 1px);
+  background-size: 48px 48px, 48px 48px;
+  background-position: center top, center top;
   color: hsl(var(--home-fg));
 }
 .dark .home-shell {
-  --home-bg: 0 0% 4%;
-  --home-fg: 0 0% 92%;
-  --home-muted: 0 0% 70%;
-  --home-strong: 0 0% 85%;
-  --home-panel: 0 0% 4%;
-  --home-border: 0 0% 25%;
-  --home-skeleton: 0 0% 18%;
+  --home-bg: 220 13% 5%;
+  --home-fg: 210 20% 96%;
+  --home-muted: 215 14% 68%;
+  --home-strong: 210 20% 96%;
+  --home-panel: 220 13% 9%;
+  --home-border: 220 10% 20%;
+  --home-skeleton: 220 10% 17%;
+  --home-hero-bg: 220 13% 7%;
+  --home-hero-fg: 210 25% 97%;
+  --home-hero-muted: 215 15% 68%;
+  --home-hero-border: 217 30% 23%;
+  --home-accent: 217 91% 60%;
+  --gain-700: #22c55e;
+  --loss-700: #ef4444;
+  --brand-accent: 217 91% 60%;
 }
 .home-muted { color: hsl(var(--home-muted)); }
 .home-strong { color: hsl(var(--home-strong)); }
@@ -533,7 +554,52 @@ html, body {
 .home-divider { background-color: hsl(var(--home-border)); }
 .home-skeleton { background-color: hsl(var(--home-skeleton)); }
 .home-control:hover { background-color: hsl(var(--home-fg) / 0.08); color: hsl(var(--home-fg)); }
-.home-card:hover { background-color: hsl(var(--home-fg)); color: hsl(var(--home-bg)); }
-.home-card:hover .home-card-desc { color: hsl(var(--home-bg) / 0.72); }
-.home-scanlines { display: none; }
-.dark .home-scanlines { display: block; }
+.home-hero {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid hsl(var(--home-hero-border));
+  background-color: hsl(var(--home-hero-bg));
+  color: hsl(var(--home-hero-fg));
+  background-image:
+    radial-gradient(circle at 82% 12%, hsl(var(--home-accent) / 0.16), transparent 34%),
+    linear-gradient(135deg, hsl(var(--home-accent) / 0.06), transparent 44%);
+  box-shadow: inset 4px 0 0 hsl(var(--home-accent) / 0.9);
+}
+.home-hero::before {
+  content: "Z";
+  position: absolute;
+  right: 24px;
+  top: -82px;
+  font-size: 300px;
+  line-height: 1;
+  font-weight: 700;
+  color: hsl(var(--home-accent) / 0.045);
+  pointer-events: none;
+}
+.home-hero::after {
+  content: "";
+  position: absolute;
+  right: -92px;
+  bottom: -128px;
+  width: 300px;
+  height: 300px;
+  border: 1px solid hsl(var(--home-accent) / 0.2);
+  border-radius: 9999px;
+  box-shadow: 0 0 0 34px hsl(var(--home-accent) / 0.045), 0 0 0 68px hsl(var(--home-accent) / 0.025);
+  pointer-events: none;
+}
+.home-hero-muted { color: hsl(var(--home-hero-muted)); }
+.home-hero-strong { color: hsl(var(--home-hero-fg)); }
+.home-hero-line { border-color: hsl(var(--home-hero-border)); }
+.home-tile {
+  border: 1px solid hsl(var(--home-border));
+  background-color: hsl(var(--home-panel));
+  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease;
+}
+.home-tile:hover {
+  border-color: hsl(var(--home-accent));
+  background-color: hsl(var(--home-accent) / 0.075);
+  transform: translateY(-1px);
+}
+.home-tile:hover .home-tile-code { color: hsl(var(--home-accent)); }
+.home-scanlines { display: block; }

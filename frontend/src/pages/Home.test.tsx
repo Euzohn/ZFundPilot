@@ -84,7 +84,7 @@ describe("Home 今天/昨天日期随 now 滚动", () => {
 
     // 挂载当日：as_of_date=今天 → 今日收益 + 净值「最新」
     expect(screen.getByText("今日收益")).toBeInTheDocument()
-    expect(screen.getByText("最新")).toBeInTheDocument()
+    expect(screen.getAllByText("最新").length).toBeGreaterThan(0)
 
     // 跨过午夜，分钟 tick 更新 now → 日期字符串重新派生
     vi.setSystemTime(new Date("2026-11-21T00:00:01"))

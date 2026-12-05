@@ -598,6 +598,8 @@ cd frontend && npx tsc --noEmit   # 前端类型检查
 
 - style: 全站 UI/体验走查（P0–P2，前端 26 文件）——① 移动端：`Dialog`/`AlertDialog` 统一 `max-h-[90dvh]` + 滚动 + 小屏宽度，定投弹窗内容区独立滚动、按钮常驻；AIChat `100dvh` + viewport `interactive-widget=resizes-content`；Home 标题/logo、Returns 指标卡、Overview 指标卡、FundDetail 头部操作按钮响应式；Transactions/Settings/FundCompare 移动 Tabs 横向滚动；Screener 增加 50 条/页分页。② 暗色：`--destructive` 提亮至 `0 84% 60%`、前景 `0 0% 10%`，gain/loss 600/700 暗色提亮且 CN 配色交换语义。③ 错误态/交互：Risk 风险分布、FundDetail 交易/净值、Settings 止盈止损补 `ErrorState` + 重试；NotificationBell 失败可重试、小屏宽度收敛、`aria-label` 含未读数；NavUpdate 本地 `submitting` 防重复 + 失败行内可见；Proposals 刷新遮罩；AIChat 归档操作触屏常显、删除确认补说明。④ 可访问性：Screener chip `focus-within`、FundCompare 图标 Tab `aria-label`、图表 `role="img"` + `aria-label`、Overview 饼图 `Legend`、`SortHeader` 恢复 `columnheader`、移除表格行 `role="button"`、表单 `htmlFor`/`id`、图标按钮 `aria-label`。复查补充：NavUpdate「更新全部」按钮自启动请求返回起保持禁用，直到下一次状态轮询确认，堵住请求已返回、轮询未确认 `running` 的窗口内重复点击触发后端 409 并误报「启动失败」的路径；FundCompare 相关系数高饱和格文字改主题感知（亮色深字/暗色白字）。已知限制：Screener 的收益/回撤/规模等排序是前端对当前页数据排序（后端按代码分页），跨页不保证全局有序，属既有设计。前端全量 290→292、tsc/build 干净；CHANGELOG 已记。无依赖变更
 
+- style: 弱化布局层次阴影——`.sidebar-glass` / `.page-header-glass`（亮/暗）去掉外投影，仅保留 1px `--border` 分隔线与内高光。此前桌面侧边栏右投影、吸顶标题栏下投影叠在正文上，形成左侧+顶部的暗边，让主内容区看起来凹陷；玻璃质感（半透明底 + `backdrop-filter`）保留。纯 CSS，无依赖变更
+
 ### [0.30.0] - 2026-12-04
 
 - fix: 修复移动端吸顶标题栏与顶栏之间的空隙——移动端顶栏由 `fixed` 覆盖改为随布局流（根容器 `flex-col md:flex-row` + 顶栏 `h-14 shrink-0`，`<main>` 去掉 `pt-14`），`PageHeader` 与基金详情自定义头部吸顶偏移统一 `top-0`，`.sticky-below-header` 改为 `top: var(--page-header-height)`。根因：主滚动容器带 `padding-top: 3.5rem` 时吸顶元素实际停在 padding + top（Chrome 无头实测改前 112px、改后 0），内容于是从空隙透出。纯前端布局调整，无依赖变更

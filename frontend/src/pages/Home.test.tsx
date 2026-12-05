@@ -138,4 +138,13 @@ describe("Home 今天/昨天日期随 now 滚动", () => {
     expect(screen.getByText("今日收益")).toBeInTheDocument()
   })
 
+  it("首页提供主题切换入口", async () => {
+    reducedMotionMock(true)
+    vi.setSystemTime(new Date("2026-11-20T12:00:00"))
+    renderHome()
+    await act(async () => { await vi.advanceTimersByTimeAsync(100) })
+
+    expect(screen.getByRole("button", { name: /切换主题/ })).toBeInTheDocument()
+  })
+
 })

@@ -103,14 +103,14 @@ interface MergedPosition {
   channel: string | null
 }
 
-function initialPositionsViewMode(): "list" | "grid" {
-  // The list is a wide analytical table. On phones the card grid is the
-  // readable default; users can still switch to list for the current session.
-  if (typeof window !== "undefined" && window.matchMedia?.("(max-width: 767px)").matches) return "grid"
+export function initialPositionsViewMode(): "list" | "grid" {
+  // Explicit user choice wins on every viewport. Only first-time phone users
+  // get the card grid automatically; desktop defaults to the analytical list.
   try {
     const saved = localStorage.getItem("zfundpilot_positionsView")
     if (saved === "grid" || saved === "list") return saved
   } catch {}
+  if (typeof window !== "undefined" && window.matchMedia?.("(max-width: 767px)").matches) return "grid"
   return "list"
 }
 

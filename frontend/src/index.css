@@ -519,8 +519,6 @@ html, body {
   --home-hero-muted: 215 19% 39%;
   --home-hero-border: 217 55% 82%;
   --home-accent: 221 83% 43%;
-  --gain-700: #047857;
-  --loss-700: #c81e1e;
   --brand-accent: 221 83% 43%;
   background-color: hsl(var(--home-bg));
   background-image:
@@ -543,8 +541,6 @@ html, body {
   --home-hero-muted: 215 15% 68%;
   --home-hero-border: 217 30% 23%;
   --home-accent: 217 91% 60%;
-  --gain-700: #22c55e;
-  --loss-700: #ef4444;
   --brand-accent: 217 91% 60%;
 }
 .home-muted { color: hsl(var(--home-muted)); }
@@ -602,4 +598,5 @@ html, body {
   transform: translateY(-1px);
 }
 .home-tile:hover .home-tile-code { color: hsl(var(--home-accent)); }
-.home-scanlines { display: block; }
+.home-scanlines { display: none; }
+.dark .home-scanlines { display: block; }

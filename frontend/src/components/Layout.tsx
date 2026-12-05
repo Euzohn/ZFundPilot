@@ -225,9 +225,7 @@ export default function Layout() {
   // 路由切换后回到顶部：main 是持久滚动容器，否则从长列表切页会停在新页面中间
   useEffect(() => {
     if (mainRef.current) mainRef.current.scrollTop = 0
-    if (!navigator.userAgent.includes("jsdom")) {
-      try { window.scrollTo({ top: 0, left: 0, behavior: "auto" }) } catch {}
-    }
+    try { window.scrollTo({ top: 0, left: 0, behavior: "auto" }) } catch {}
   }, [location.pathname])
 
   useEffect(() => {

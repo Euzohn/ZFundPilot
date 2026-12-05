@@ -34,6 +34,10 @@ if (typeof window.HTMLElement.prototype.scrollIntoView !== "function") {
   window.HTMLElement.prototype.scrollIntoView = () => {}
 }
 
+// jsdom logs "Not implemented" for scrollTo; production code should not need
+// a userAgent exception just to keep tests quiet.
+window.scrollTo = (() => {}) as typeof window.scrollTo
+
 if (typeof window.HTMLElement.prototype.hasPointerCapture !== "function") {
   window.HTMLElement.prototype.hasPointerCapture = () => false
   window.HTMLElement.prototype.setPointerCapture = () => {}

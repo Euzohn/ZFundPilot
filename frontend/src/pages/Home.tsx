@@ -9,6 +9,7 @@ import { isMarketOpen } from "@/lib/market"
 import { useLang } from "@/i18n/LanguageContext"
 import { useCountUp } from "@/hooks/useCountUp"
 import LanguageToggle from "@/components/LanguageToggle"
+import ThemeToggle from "@/components/ThemeToggle"
 import { cn } from "@/lib/utils"
 
 const GITHUB_URL = "https://github.com/Euzohn/ZFundPilot"
@@ -89,9 +90,7 @@ export default function Home() {
   }, [])
 
   useEffect(() => {
-    if (!navigator.userAgent.includes("jsdom")) {
-      try { window.scrollTo({ top: 0, left: 0, behavior: "auto" }) } catch {}
-    }
+    try { window.scrollTo({ top: 0, left: 0, behavior: "auto" }) } catch {}
   }, [])
 
   useEffect(() => {
@@ -168,10 +167,16 @@ export default function Home() {
           <p className="font-mono text-[11px] uppercase tracking-[0.3em] home-muted">
             PERSONAL FUND OS / {authStatus?.version ? `v${authStatus.version}` : "v..."}
           </p>
-          <LanguageToggle
-            variant="icon"
-            className="home-muted home-control h-10 w-10 justify-center border home-border"
-          />
+          <div className="flex items-center gap-1">
+            <ThemeToggle
+              variant="icon"
+              className="home-muted home-control h-10 w-10 justify-center border home-border"
+            />
+            <LanguageToggle
+              variant="icon"
+              className="home-muted home-control h-10 w-10 justify-center border home-border"
+            />
+          </div>
         </div>
 
         <section className="home-hero p-4 sm:p-6 lg:p-8">

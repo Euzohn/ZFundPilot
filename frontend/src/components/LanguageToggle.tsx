@@ -20,8 +20,8 @@ export default function LanguageToggle({ variant = "icon", className, label }: L
           "flex items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98]",
           className,
         )}
-        title={lang === "zh" ? "Switch to English" : "切换到中文"}
-        aria-label={lang === "zh" ? "Switch to English" : "切换到中文"}
+        title={lang === "zh" ? "切换到英文" : "Switch to Chinese"}
+        aria-label={lang === "zh" ? "切换到英文" : "Switch to Chinese"}
       >
         <Languages className="h-4 w-4 shrink-0" />
         {label && <span className="whitespace-nowrap">{label}</span>}

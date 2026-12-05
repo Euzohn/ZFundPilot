@@ -49,7 +49,7 @@ function MetricHint({ text }: { text: string }) {
           aria-label={text}
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
-          className="ml-0.5 inline-flex h-4 w-4 shrink-0 cursor-help items-center justify-center align-middle text-muted-foreground/70 hover:text-muted-foreground"
+          className="ml-0.5 inline-flex h-4 w-4 shrink-0 cursor-help items-center justify-center align-middle text-muted-foreground hover:text-muted-foreground"
         >
           <Info className="h-3 w-3" />
         </button>
@@ -107,7 +107,7 @@ function TemperatureBadge({ temperature }: { temperature: string }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap",
+        "inline-flex items-center rounded border px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap",
         TEMP_STYLE[temperature] ?? TEMP_STYLE.unknown,
       )}
     >
@@ -266,7 +266,7 @@ export default function Valuation() {
               </p>
               {isLoading && <LoadingState size="sm" />}
               {!isLoading && err && (
-                <p className="text-xs text-loss-600">{err}</p>
+                <p className="text-xs text-loss-700">{err}</p>
               )}
               {!isLoading && !err && detail && detail.points.length > 0 && (
                 <div className="h-[260px]" role="img" aria-label={t.valuation.title}>
@@ -362,12 +362,12 @@ export default function Valuation() {
                       to={`/fund/${fund.code}`}
                       className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs transition-colors hover:bg-accent"
                     >
-                      <span className="font-mono text-[10px] text-muted-foreground">
+                      <span className="font-mono text-[11px] text-muted-foreground">
                         {fund.code}
                       </span>
                       <span className="truncate">{fund.name}</span>
                       {fund.index_tag && (
-                        <span className="shrink-0 text-[10px] text-muted-foreground">
+                        <span className="shrink-0 text-[11px] text-muted-foreground">
                           {translateIndexTag(fund.index_tag)}
                         </span>
                       )}
@@ -606,24 +606,24 @@ function FragmentRow({
         <TableCell className="px-2 py-1.5">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs font-medium">{item.index_name}</span>
-            <span className="rounded border border-border px-1 py-0.5 text-[10px] text-muted-foreground">
+            <span className="rounded border border-border px-1 py-0.5 text-[11px] text-muted-foreground">
               {windowLabel(item.window)}
             </span>
             {item.stale && (
-              <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1 py-0.5 text-[10px] text-amber-600 dark:text-amber-400">
+              <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1 py-0.5 text-[11px] text-amber-600 dark:text-amber-400">
                 {staleLabel}
               </span>
             )}
             {!item.ok && (
               <span
-                className="rounded border border-border bg-muted px-1 py-0.5 text-[10px] text-muted-foreground"
+                className="rounded border border-border bg-muted px-1 py-0.5 text-[11px] text-muted-foreground"
                 title={item.message || undefined}
               >
                 {unavailableLabel}
               </span>
             )}
           </div>
-          <p className="mt-0.5 text-[10px] text-muted-foreground">
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
             {historyMonths.replace("{count}", String(item.history_months))}
           </p>
         </TableCell>

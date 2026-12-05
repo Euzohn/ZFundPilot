@@ -231,7 +231,7 @@ export default function Screener() {
       return <span className={cn("tabular-nums font-medium", color)}>{pct(value)}</span>
     }
     if (metricsLoading) {
-      return <Loader2 className="h-3 w-3 animate-spin text-muted-foreground/50" />
+      return <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
     }
     return <span className="text-muted-foreground">—</span>
   }
@@ -294,7 +294,7 @@ export default function Screener() {
             {codeMode && (types.length > 0 || sectors.length > 0) && (
               <p className="text-xs text-muted-foreground">{t.screener.codeSearchHint}</p>
             )}
-            {error && <p className="text-xs text-loss-600">{error}</p>}
+            {error && <p className="text-xs text-loss-700">{error}</p>}
           </div>
         </CardContent>
       </Card>
@@ -366,7 +366,7 @@ export default function Screener() {
                     <TableCell className="px-2 py-1.5 text-xs">
                       {f.index_tag ? (
                         <span className={cn(
-                          "inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap",
+                          "inline-flex items-center rounded border px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap",
                           INDEX_TAG_STYLE[f.index_tag],
                         )}>
                           {translateIndexTag(f.index_tag)}
@@ -390,7 +390,7 @@ export default function Screener() {
                       <MetricCell value={f.returns?.["1y"]} color={pnlColor(f.returns?.["1y"] ?? 0)} />
                     </TableCell>
                     <TableCell className="px-2 py-1.5 text-right text-xs">
-                      <MetricCell value={f.risk?.max_drawdown} color="text-loss-600" />
+                      <MetricCell value={f.risk?.max_drawdown} color="text-loss-700" />
                     </TableCell>
                     <TableCell className="px-2 py-1.5 text-right text-xs">
                       <MetricCell value={f.risk?.volatility} />

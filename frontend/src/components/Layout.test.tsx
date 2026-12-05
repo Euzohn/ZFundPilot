@@ -114,4 +114,22 @@ describe("Layout", () => {
 
     await waitFor(() => expect(main.scrollTop).toBe(0))
   })
+  it("移动抽屉与桌面侧栏都提供主题和语言入口", async () => {
+    render(
+      <MemoryRouter>
+        <LanguageProvider>
+          <CompareProvider>
+            <Layout />
+          </CompareProvider>
+        </LanguageProvider>
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "打开菜单" }))
+    const dialog = await screen.findByRole("dialog")
+
+    expect(dialog).toHaveTextContent("主题")
+    expect(dialog).toHaveTextContent("语言")
+  })
+
 })

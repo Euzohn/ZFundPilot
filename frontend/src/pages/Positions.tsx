@@ -103,6 +103,17 @@ interface MergedPosition {
   channel: string | null
 }
 
+function initialPositionsViewMode(): "list" | "grid" {
+  // The list is a wide analytical table. On phones the card grid is the
+  // readable default; users can still switch to list for the current session.
+  if (typeof window !== "undefined" && window.matchMedia?.("(max-width: 767px)").matches) return "grid"
+  try {
+    const saved = localStorage.getItem("zfundpilot_positionsView")
+    if (saved === "grid" || saved === "list") return saved
+  } catch {}
+  return "list"
+}
+
 export default function Positions() {
   const navigate = useNavigate()
   const { t } = useLang()
@@ -110,7 +121,7 @@ export default function Positions() {
   const [channelFilter, setChannelFilter] = useState(() => localStorage.getItem("zfundpilot_channelFilter") ?? "")
   const [riskFilter, setRiskFilter] = useState("")
   const [searchQuery, setSearchQuery] = useState("")
-  const [viewMode, setViewMode] = useState<"list" | "grid">(() => localStorage.getItem("zfundpilot_positionsView") === "grid" ? "grid" : "list")
+  const [viewMode, setViewMode] = useState<"list" | "grid">(initialPositionsViewMode)
   const [visibleCols, setVisibleCols] = useState<ColumnId[]>(loadVisibleColumns)
   const [sortField, setSortField] = useState("value")
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc")
@@ -309,7 +320,7 @@ export default function Positions() {
                 <div className="flex flex-col items-end">
                   <span className={cn(pnlColor(e.gszzl / 100), !e.ok && "opacity-70")}>
                     {pct(e.gszzl / 100)}
-                    {e.ok && <span className="ml-0.5 text-[10px] opacity-50">{t.positions.estLabel}</span>}
+                    {e.ok && <span className="ml-0.5 text-[11px] opacity-50">{t.positions.estLabel}</span>}
                   </span>
                   {!e.ok && e.pnl !== 0 && (
                     <span className={cn("text-xs font-normal", pnlColor(scaledPnl))}>
@@ -361,33 +372,34 @@ export default function Positions() {
           title={t.positions.title}
           icon={<Wallet className="h-5 w-5" />}
           subheader={
-            <div className="flex items-center gap-3 overflow-x-auto pb-0.5 md:flex-wrap md:overflow-visible">
+            <div className="flex flex-wrap items-center gap-2 overflow-visible pb-0.5 md:gap-3">
               <TabsList className="shrink-0">
             <TabsTrigger value="list">{t.positions.listTab}</TabsTrigger>
             <TabsTrigger value="exposure">{t.positions.industryExposure}</TabsTrigger>
             <TabsTrigger value="closed">{t.positions.closedTab}</TabsTrigger>
           </TabsList>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 md:w-auto md:flex-none">
             {activeTab === "list" && (
               <div className="relative w-40 shrink-0 sm:w-auto">
-                <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                <Search aria-hidden="true" className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={t.positions.searchPlaceholder}
-                  className="h-8 w-full pl-7 text-xs sm:w-44"
+                  aria-label={t.positions.searchPlaceholder}
+                  className="h-10 w-full pl-7 text-xs sm:h-8 sm:w-44"
                 />
               </div>
             )}
             {(activeTab === "list" || activeTab === "closed") && (
-              <Select value={channelFilter} onChange={(e) => setChannelFilter(e.target.value)} className="h-8 w-32 shrink-0 text-xs">
+              <Select value={channelFilter} onChange={(e) => setChannelFilter(e.target.value)} aria-label={t.common.channel} className="h-10 w-32 shrink-0 text-xs sm:h-8">
                 <option value="">{t.positions.allChannels}</option>
                 {availableChannels.map((c) => <option key={c} value={c}>{c}</option>)}
               </Select>
             )}
             {activeTab === "list" && (
-              <Select value={riskFilter} onChange={(e) => setRiskFilter(e.target.value)} className="h-8 w-28 shrink-0 text-xs">
+              <Select value={riskFilter} onChange={(e) => setRiskFilter(e.target.value)} aria-label={t.common.riskLevel} className="h-10 w-28 shrink-0 text-xs sm:h-8">
                 <option value="">{t.positions.allRiskLevels}</option>
                 <option value="低风险">{t.riskLevelLabels.low}</option>
                 <option value="中低风险">{t.riskLevelLabels.lowMedium}</option>
@@ -410,18 +422,20 @@ export default function Positions() {
                 <Button
                   variant={viewMode === "list" ? "default" : "ghost"}
                   size="sm"
-                  className="h-8 px-2 rounded-none"
+                  className="h-10 px-2 rounded-none sm:h-8"
                   onClick={() => setViewMode("list")}
                   title={t.positions.viewList}
+                  aria-label={t.positions.viewList}
                 >
                   <List className="h-3.5 w-3.5" />
                 </Button>
                 <Button
                   variant={viewMode === "grid" ? "default" : "ghost"}
                   size="sm"
-                  className="h-8 px-2 rounded-none"
+                  className="h-10 px-2 rounded-none sm:h-8"
                   onClick={() => setViewMode("grid")}
                   title={t.positions.viewGrid}
+                  aria-label={t.positions.viewGrid}
                 >
                   <LayoutGrid className="h-3.5 w-3.5" />
                 </Button>
@@ -631,9 +645,9 @@ export default function Positions() {
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <p className="font-semibold text-sm truncate" title={m.name}>{m.name}</p>
-                          <span className="text-[10px] px-1.5 py-0.5 rounded border border-border text-muted-foreground shrink-0">{translateFundType(m.type)}</span>
+                          <span className="text-[11px] px-1.5 py-0.5 rounded border border-border text-muted-foreground shrink-0">{translateFundType(m.type)}</span>
                           {m.riskLevel && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded border border-border text-muted-foreground shrink-0 inline-flex items-center gap-1">
+                            <span className="text-[11px] px-1.5 py-0.5 rounded border border-border text-muted-foreground shrink-0 inline-flex items-center gap-1">
                               <span className={`h-1.5 w-1.5 rounded-full ${RISK_LEVEL_DOT[m.riskLevel] ?? "bg-zinc-400"}`} />
                               {translateRiskLevel(m.riskLevel)}
                             </span>
@@ -647,7 +661,7 @@ export default function Positions() {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-7 w-7 p-0 text-gain border-gain/30 hover:bg-gain/5"
+                          className="h-10 w-10 p-0 text-gain border-gain/30 hover:bg-gain/5"
                           onClick={() => navigate(`/transactions?code=${code}&action=buy${m.channel ? `&channel=${encodeURIComponent(m.channel)}` : ""}`)}
                           title={t.transactions.buy}
                         >
@@ -656,7 +670,7 @@ export default function Positions() {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-7 w-7 p-0 text-loss border-loss/30 hover:bg-loss/5"
+                          className="h-10 w-10 p-0 text-loss border-loss/30 hover:bg-loss/5"
                           onClick={() => navigate(`/transactions?code=${code}&action=sell${m.channel ? `&channel=${encodeURIComponent(m.channel)}` : ""}`)}
                           title={t.transactions.sell}
                         >
@@ -699,7 +713,7 @@ export default function Positions() {
                         <span className="text-muted-foreground">{t.positions.dailyChange}</span>
                         {est != null ? (
                           <span className={cn(pnlColor(est.gszzl / 100), !est.ok && "opacity-70")}>
-                            {pct(est.gszzl / 100)}{est.ok && <span className="ml-0.5 text-[10px] opacity-50">{t.positions.estLabel}</span>}
+                            {pct(est.gszzl / 100)}{est.ok && <span className="ml-0.5 text-[11px] opacity-50">{t.positions.estLabel}</span>}
                           </span>
                         ) : <span className="text-muted-foreground">—</span>}
                       </div>
@@ -710,7 +724,7 @@ export default function Positions() {
                       <div className="flex justify-between">
                         <span className="text-muted-foreground">{t.positions.latestNav}</span>
                         {m.latestNav != null ? (
-                          <span>{m.latestNav.toFixed(4)} <span className="text-muted-foreground text-[10px]">{m.latestDate}</span></span>
+                          <span>{m.latestNav.toFixed(4)} <span className="text-muted-foreground text-[11px]">{m.latestDate}</span></span>
                         ) : <span className="text-muted-foreground">—</span>}
                       </div>
                       {!est?.ok && scaledEstPnl != null && scaledEstPnl !== 0 && (

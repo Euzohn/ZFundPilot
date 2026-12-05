@@ -26,7 +26,7 @@
     --secondary: 240 5% 96%;
     --secondary-foreground: 240 6% 10%;
     --muted: 240 5% 96%;
-    --muted-foreground: 240 4% 46%;
+    --muted-foreground: 240 4% 42%;
     --accent: 240 5% 96%;
     --accent-foreground: 240 6% 10%;
     --destructive: 0 72% 51%;
@@ -37,15 +37,15 @@
     --radius: 0.5rem;
 
     /* 语义色 token：替代散落的 amber/purple/green 硬编码 */
-    --warning: 38 92% 50%;
+    --warning: 26 90% 37%;
     --warning-foreground: 0 0% 100%;
-    --info: 271 81% 56%;
+    --info: 272 72% 47%;
     --info-foreground: 0 0% 100%;
-    --success: 142 71% 45%;
+    --success: 142 72% 29%;
     --success-foreground: 0 0% 100%;
 
     /* 桥接 token：brutalist Home 与内页共享品牌强调 */
-    --brand-accent: 0 100% 58%;
+    --brand-accent: 221 83% 33%;
     --brand-bg-dark: 0 0% 4%;
     --brand-text-light: 0 0% 92%;
 
@@ -104,13 +104,13 @@
     --ring: 217 91% 60%;
 
     --warning: 38 92% 55%;
-    --warning-foreground: 0 0% 98%;
+    --warning-foreground: 240 6% 10%;
     --info: 271 81% 70%;
-    --info-foreground: 0 0% 98%;
+    --info-foreground: 240 6% 10%;
     --success: 142 71% 50%;
-    --success-foreground: 0 0% 98%;
+    --success-foreground: 240 6% 10%;
 
-    --brand-accent: 0 100% 58%;
+    --brand-accent: 217 91% 60%;
     --brand-bg-dark: 0 0% 4%;
     --brand-text-light: 0 0% 92%;
 
@@ -480,3 +480,60 @@ html, body {
     scroll-behavior: auto !important;
   }
 }
+
+/* PWA safe areas: keep these outside @layer base so they can override utilities. */
+.app-shell {
+  height: 100dvh;
+}
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.mobile-topbar {
+  height: calc(3.5rem + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+.safe-page-x {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+.safe-content-bottom {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+/* Home terminal shell: same identity, but theme-aware surfaces and text. */
+.home-shell {
+  --home-bg: 210 30% 97%;
+  --home-fg: 222 47% 11%;
+  --home-muted: 215 20% 35%;
+  --home-strong: 220 30% 18%;
+  --home-panel: 0 0% 100%;
+  --home-border: 220 15% 78%;
+  --home-skeleton: 220 15% 86%;
+  background-color: hsl(var(--home-bg));
+  color: hsl(var(--home-fg));
+}
+.dark .home-shell {
+  --home-bg: 0 0% 4%;
+  --home-fg: 0 0% 92%;
+  --home-muted: 0 0% 70%;
+  --home-strong: 0 0% 85%;
+  --home-panel: 0 0% 4%;
+  --home-border: 0 0% 25%;
+  --home-skeleton: 0 0% 18%;
+}
+.home-muted { color: hsl(var(--home-muted)); }
+.home-strong { color: hsl(var(--home-strong)); }
+.home-panel { background-color: hsl(var(--home-panel)); }
+.home-border { border-color: hsl(var(--home-border)); }
+.home-divider { background-color: hsl(var(--home-border)); }
+.home-skeleton { background-color: hsl(var(--home-skeleton)); }
+.home-control:hover { background-color: hsl(var(--home-fg) / 0.08); color: hsl(var(--home-fg)); }
+.home-card:hover { background-color: hsl(var(--home-fg)); color: hsl(var(--home-bg)); }
+.home-card:hover .home-card-desc { color: hsl(var(--home-bg) / 0.72); }
+.home-scanlines { display: none; }
+.dark .home-scanlines { display: block; }

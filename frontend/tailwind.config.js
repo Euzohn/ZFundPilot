@@ -72,7 +72,7 @@ export default {
           300: "var(--gain-300)", 400: "var(--gain-400)", 500: "var(--gain-500)",
           600: "var(--gain-600)", 700: "var(--gain-700)", 800: "var(--gain-800)",
           900: "var(--gain-900)", 950: "var(--gain-950)",
-          DEFAULT: "var(--gain-600)",
+          DEFAULT: "var(--gain-700)",
           light: "var(--gain-500)",
         },
         loss: {
@@ -80,7 +80,7 @@ export default {
           300: "var(--loss-300)", 400: "var(--loss-400)", 500: "var(--loss-500)",
           600: "var(--loss-600)", 700: "var(--loss-700)", 800: "var(--loss-800)",
           900: "var(--loss-900)", 950: "var(--loss-950)",
-          DEFAULT: "var(--loss-600)",
+          DEFAULT: "var(--loss-700)",
           light: "var(--loss-500)",
         },
       },

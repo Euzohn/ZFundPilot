@@ -294,7 +294,7 @@ export default function ScreenshotImportPanel({ onImported }: ScreenshotImportPa
                 {t.transactions.screenshotModeHoldings}
               </button>
             </div>
-            <p className="text-[10px] text-muted-foreground pb-1">
+            <p className="text-[11px] text-muted-foreground pb-1">
               {mode === "transactions" ? t.transactions.screenshotModeTxHint : t.transactions.screenshotModeHoldingsHint}
             </p>
           </div>
@@ -308,7 +308,7 @@ export default function ScreenshotImportPanel({ onImported }: ScreenshotImportPa
                 onChange={(e) => setUserHint(e.target.value.slice(0, 500))}
                 rows={2}
                 placeholder={t.transactions.screenshotUserHintPlaceholder}
-                className="w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-xs leading-relaxed outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 placeholder:text-muted-foreground/50"
+                className="w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-xs leading-relaxed outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 placeholder:text-muted-foreground"
               />
             </div>
           )}
@@ -412,12 +412,12 @@ export default function ScreenshotImportPanel({ onImported }: ScreenshotImportPa
                         <div className="flex items-center gap-1">
                           <FundCodeCell item={it} onChange={(patch) => updateTxItem(idx, patch)} placeholder={t.transactions.screenshotSelectCode} />
                           {it.is_duplicate && (
-                            <span className="shrink-0 rounded bg-muted px-1 py-0.5 text-[10px] text-muted-foreground">{t.transactions.screenshotDuplicate}</span>
+                            <span className="shrink-0 rounded bg-muted px-1 py-0.5 text-[11px] text-muted-foreground">{t.transactions.screenshotDuplicate}</span>
                           )}
                         </div>
-                        <span className="block text-[10px] text-muted-foreground truncate max-w-[120px]">{it.fund_name}</span>
+                        <span className="block text-[11px] text-muted-foreground truncate max-w-[120px]">{it.fund_name}</span>
                         {incompleteHint && (
-                          <span className="block text-[10px] text-destructive max-w-[120px]">{incompleteHint}</span>
+                          <span className="block text-[11px] text-destructive max-w-[120px]">{incompleteHint}</span>
                         )}
                       </td>
                       <td className="px-2 py-1">
@@ -476,7 +476,7 @@ export default function ScreenshotImportPanel({ onImported }: ScreenshotImportPa
             <div className="flex items-center justify-between">
               <p className="text-xs text-muted-foreground">
                 {t.transactions.screenshotValidCount.replace("{valid}", String(validTxCount)).replace("{total}", String(txItems.length))}
-                {dupCount > 0 && <span className="ml-2 text-muted-foreground/60">{t.transactions.screenshotDuplicatesSkipped.replace("{n}", String(dupCount))}</span>}
+                {dupCount > 0 && <span className="ml-2 text-muted-foreground">{t.transactions.screenshotDuplicatesSkipped.replace("{n}", String(dupCount))}</span>}
               </p>
               <Button onClick={handleConfirmImport} disabled={importing || validTxCount === 0}>
                 {importing ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-1.5 h-4 w-4" />}

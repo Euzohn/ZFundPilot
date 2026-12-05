@@ -5,10 +5,11 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Package, Lock, User } from "lucide-react"
+import { Lock, User } from "lucide-react"
 import { toast } from "sonner"
 import { useLang } from "@/i18n/LanguageContext"
 import FieldError from "@/components/FieldError"
+import Logo from "@/components/Logo"
 import { translateBackendError } from "@/lib/backendLabels"
 
 export default function Login({ onSuccess }: { onSuccess: () => void }) {
@@ -43,10 +44,10 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted px-4">
+    <div className="safe-page-x safe-top safe-bottom flex min-h-[100dvh] items-center justify-center bg-muted">
       <Card className="w-full max-w-sm">
         <CardHeader className="items-center text-center">
-          <Package className="h-12 w-12 text-primary" />
+          <Logo className="h-12 w-12" />
           <CardTitle className="text-xl">ZFundPilot</CardTitle>
           <p className="text-sm text-muted-foreground">{t.home.tagline}</p>
         </CardHeader>

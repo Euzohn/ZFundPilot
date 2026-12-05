@@ -128,4 +128,14 @@ describe("Home 今天/昨天日期随 now 滚动", () => {
       else process.env.TZ = origTZ
     }
   })
+  it("净值日期为空时仍显示今日收益标签，避免指标无名称", async () => {
+    reducedMotionMock(true)
+    vi.setSystemTime(new Date("2026-11-20T12:00:00"))
+    mocks.getSummary.mockResolvedValue(summary(""))
+    renderHome()
+    await act(async () => { await vi.advanceTimersByTimeAsync(100) })
+
+    expect(screen.getByText("今日收益")).toBeInTheDocument()
+  })
+
 })

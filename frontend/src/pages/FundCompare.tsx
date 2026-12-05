@@ -61,7 +61,7 @@ function AddSection({ loading }: { loading: boolean }) {
           {t.compare.addFund}
         </Button>
       </div>
-      {error && <p className="text-xs text-loss-600">{error}</p>}
+      {error && <p className="text-xs text-loss-700">{error}</p>}
     </div>
   )
 }
@@ -70,13 +70,13 @@ function Cell({ value, suffix = "" }: { value: number | null | undefined; suffix
   if (value == null) return <span className="text-muted-foreground">—</span>
   const isPct = typeof value === "number" && suffix === "%"
   const display = isPct ? pct(value) : typeof value === "number" ? value.toLocaleString() : String(value)
-  const color = isPct ? (value > 0 ? "text-gain-600" : value < 0 ? "text-loss-600" : "") : ""
+  const color = isPct ? (value > 0 ? "text-gain-700" : value < 0 ? "text-loss-700" : "") : ""
   return <span className={cn("tabular-nums", color)}>{display}{!isPct ? suffix : ""}</span>
 }
 
 function ReturnCell({ value }: { value: number | null | undefined }) {
   if (value == null) return <span className="text-muted-foreground">—</span>
-  const color = value > 0 ? "text-gain-600" : value < 0 ? "text-loss-600" : ""
+  const color = value > 0 ? "text-gain-700" : value < 0 ? "text-loss-700" : ""
   return <span className={cn("tabular-nums font-medium", color)}>{pct(value)}</span>
 }
 
@@ -276,7 +276,7 @@ function CorrelationMatrix({ funds, correlations }: { funds: FundCompareItem[]; 
           ))}
         </TableBody>
       </Table>
-      <div className="mt-2 flex items-center justify-center gap-2 text-[10px] text-muted-foreground">
+      <div className="mt-2 flex items-center justify-center gap-2 text-[11px] text-muted-foreground">
         <span>{t.compare.negativeCorrelation}</span>
         <div className="flex h-3 w-32 rounded overflow-hidden border border-border">
           <div className="h-full flex-1" style={{ background: "hsl(var(--chart-2))" }} />

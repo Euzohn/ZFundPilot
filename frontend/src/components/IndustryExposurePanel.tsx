@@ -234,7 +234,7 @@ export default function IndustryExposurePanel() {
                               <tr key={f.fund_code} className="border-t border-border/60">
                                 <td className="py-1.5">
                                   <span>{f.fund_name || f.fund_code}</span>
-                                  {f.fund_name && <span className="ml-2 font-mono text-[10px] text-muted-foreground">{f.fund_code}</span>}
+                                  {f.fund_name && <span className="ml-2 font-mono text-[11px] text-muted-foreground">{f.fund_code}</span>}
                                 </td>
                                 <td className="py-1.5 text-right tabular-nums">{money(f.market_value)}</td>
                                 <td className="py-1.5 text-right tabular-nums">{pct(d.market_value > 0 ? f.market_value / d.market_value : 0)}</td>

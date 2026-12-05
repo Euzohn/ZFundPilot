@@ -141,3 +141,14 @@ describe("Overview 汇总错误处理", () => {
     expect(await screen.findByText("累计盈亏")).toBeInTheDocument()
   })
 })
+describe("Overview 空分布", () => {
+  it("分布项全为 0 时显示净值空状态而不是无意义图表", async () => {
+    mocks.getDistribution.mockResolvedValue([
+      { sector: "其它", market_type: "其它", channel: "支付宝", risk_level: "中风险", market_value: 0, weight: 1 },
+    ])
+    renderPage()
+
+    expect(await screen.findAllByText("暂无净值分布")).toHaveLength(4)
+    expect(screen.queryAllByTestId("chart")).toHaveLength(0)
+  })
+})

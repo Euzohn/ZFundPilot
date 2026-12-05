@@ -147,8 +147,8 @@ export default function Transactions() {
           icon={<ArrowLeftRight className="h-5 w-5" />}
           subheader={
             <TabsList className="flex w-full justify-start gap-1 overflow-x-auto [&>button]:shrink-0 sm:inline-flex sm:w-auto">
-              <TabsTrigger value="form" className="gap-1.5">
-                <span className="relative">
+              <TabsTrigger value="form" className="gap-1 px-2 sm:gap-1.5 sm:px-3">
+                <span className="relative hidden sm:block">
                   <Plus className="h-4 w-4" />
                   {dividendAlertCount > 0 && (
                     <span className="absolute -top-1 -right-1.5 h-2 w-2 rounded-full bg-red-500 ring-1 ring-background" />
@@ -156,17 +156,17 @@ export default function Transactions() {
                 </span>
                 <span className="hidden sm:inline">{t.transactions.singleEntry}</span><span className="sm:hidden">{t.transactions.singleEntryShort}</span>
               </TabsTrigger>
-              <TabsTrigger value="list" className="gap-1.5">
-                <Receipt className="h-4 w-4" /> <span className="hidden sm:inline">{t.transactions.transactionFlow}</span><span className="sm:hidden">{t.transactions.flowShort}</span>
+              <TabsTrigger value="list" className="gap-1 px-2 sm:gap-1.5 sm:px-3">
+                <Receipt className="hidden h-4 w-4 sm:block" /> <span className="hidden sm:inline">{t.transactions.transactionFlow}</span><span className="sm:hidden">{t.transactions.flowShort}</span>
               </TabsTrigger>
-              <TabsTrigger value="csv" className="gap-1.5">
-                <ArrowUpDown className="h-4 w-4" /> <span className="hidden sm:inline">{t.transactions.csvImportExport}</span><span className="sm:hidden">CSV</span>
+              <TabsTrigger value="csv" className="gap-1 px-2 sm:gap-1.5 sm:px-3">
+                <ArrowUpDown className="hidden h-4 w-4 sm:block" /> <span className="hidden sm:inline">{t.transactions.csvImportExport}</span><span className="sm:hidden">CSV</span>
               </TabsTrigger>
-              <TabsTrigger value="auto-invest" className="gap-1.5">
-                <Repeat className="h-4 w-4" /> <span className="hidden sm:inline">{t.transactions.autoInvestPlans}</span><span className="sm:hidden">{t.transactions.autoInvestShort}</span>
+              <TabsTrigger value="auto-invest" className="gap-1 px-2 sm:gap-1.5 sm:px-3">
+                <Repeat className="hidden h-4 w-4 sm:block" /> <span className="hidden sm:inline">{t.transactions.autoInvestPlans}</span><span className="sm:hidden">{t.transactions.autoInvestShort}</span>
               </TabsTrigger>
-              <TabsTrigger value="screenshot" className="gap-1.5">
-                <Camera className="h-4 w-4" /> <span className="hidden sm:inline">{t.transactions.screenshotImport}</span><span className="sm:hidden">{t.transactions.screenshotImportShort}</span>
+              <TabsTrigger value="screenshot" className="gap-1 px-2 sm:gap-1.5 sm:px-3">
+                <Camera className="hidden h-4 w-4 sm:block" /> <span className="hidden sm:inline">{t.transactions.screenshotImport}</span><span className="sm:hidden">{t.transactions.screenshotImportShort}</span>
               </TabsTrigger>
             </TabsList>
           }
@@ -681,7 +681,7 @@ function TransactionForm({ editingTx, prefill, onPrefillConsumed, onDone, onChec
               <Gift className="h-4 w-4 mr-1.5" />
               {t.transactions.dividendCheck}
               {dividendAlertCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 inline-flex items-center justify-center min-w-[16px] h-[16px] px-1 rounded-full bg-red-500 text-white text-[10px] font-semibold ring-1 ring-background">
+                <span className="absolute -top-1.5 -right-1.5 inline-flex items-center justify-center min-w-[16px] h-[16px] px-1 rounded-full bg-red-500 text-white text-[11px] font-semibold ring-1 ring-background">
                   {dividendAlertCount > 99 ? "99+" : dividendAlertCount}
                 </span>
               )}
@@ -832,7 +832,7 @@ function TransactionForm({ editingTx, prefill, onPrefillConsumed, onDone, onChec
               <>
                 <div>
                   <Label className="mb-1.5 block text-xs text-muted-foreground">
-                    {t.common.shares}{heldShares > 0 && <span className="text-muted-foreground/70 ml-1">{t.transactions.holding.replace("{n}", heldShares.toFixed(2))}</span>}
+                    {t.common.shares}{heldShares > 0 && <span className="text-muted-foreground ml-1">{t.transactions.holding.replace("{n}", heldShares.toFixed(2))}</span>}
                   </Label>
                   <Input type="number" step="0.01" min="0" value={shares}
                     onChange={(e) => { setShares(e.target.value); setFormErrors(prev => ({ ...prev, shares: undefined })) }}
@@ -895,7 +895,7 @@ function TransactionForm({ editingTx, prefill, onPrefillConsumed, onDone, onChec
             {action === "convert" && (
                 <div>
                   <Label className="mb-1.5 block text-xs text-muted-foreground">
-                    {t.transactions.fromShares}{heldShares > 0 && <span className="text-muted-foreground/70 ml-1">{t.transactions.holding.replace("{n}", heldShares.toFixed(2))}</span>}
+                    {t.transactions.fromShares}{heldShares > 0 && <span className="text-muted-foreground ml-1">{t.transactions.holding.replace("{n}", heldShares.toFixed(2))}</span>}
                   </Label>
                   <Input type="number" step="0.01" min="0" value={shares}
                     onChange={(e) => { setShares(e.target.value); setFormErrors(prev => ({ ...prev, shares: undefined })) }}
@@ -982,7 +982,7 @@ function TransactionForm({ editingTx, prefill, onPrefillConsumed, onDone, onChec
                       const diff = to - auto
                       const sign = diff > 0 ? "+" : ""
                       return (
-                        <p className="text-[11px] text-muted-foreground/60 mt-1">
+                        <p className="text-[11px] text-muted-foreground mt-1">
                           {t.transactions.sellNetProceeds}: ¥{autoToAmount}
                           <span className="ml-1">（{sign}{diff.toFixed(2)}）</span>
                         </p>
@@ -1214,18 +1214,19 @@ function TransactionList({ onEdit, onViewFund }: { onEdit: (tx: Transaction) => 
       <CardContent>
         {/* 筛选工具栏 */}
         {txs && txs.length > 0 && (
-          <div className="sticky-below-header -mx-6 mb-4 flex flex-wrap items-center gap-2 px-6 py-2 max-md:flex-nowrap max-md:overflow-x-auto">
+          <div className="sticky-below-header -mx-6 mb-4 flex flex-wrap items-center gap-2 px-6 py-2">
             <div className="relative shrink-0">
-              <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+              <Search aria-hidden="true" className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
               <Input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t.transactions.searchCodeName}
-                className="h-8 w-40 pl-7 text-xs"
+                aria-label={t.transactions.searchCodeName}
+                className="h-10 w-40 pl-7 text-xs sm:h-8"
               />
             </div>
-            <Select value={actionFilter} onChange={(e) => setActionFilter(e.target.value)} className="h-8 w-28 shrink-0 text-xs">
+            <Select value={actionFilter} onChange={(e) => setActionFilter(e.target.value)} aria-label={t.transactions.action} className="h-10 w-28 shrink-0 text-xs sm:h-8">
               <option value="">{t.transactions.allActions}</option>
               <option value="buy">{t.transactions.buy}</option>
               <option value="sell">{t.transactions.sell}</option>
@@ -1233,15 +1234,15 @@ function TransactionList({ onEdit, onViewFund }: { onEdit: (tx: Transaction) => 
               <option value="reinvest">{t.transactions.reinvest}</option>
             </Select>
             {channelOptions.length > 0 && (
-              <Select value={channelFilter} onChange={(e) => setChannelFilter(e.target.value)} className="h-8 w-28 shrink-0 text-xs">
+              <Select value={channelFilter} onChange={(e) => setChannelFilter(e.target.value)} aria-label={t.common.channel} className="h-10 w-28 shrink-0 text-xs sm:h-8">
                 <option value="">{t.transactions.allChannels}</option>
                 {channelOptions.map((c) => <option key={c} value={c}>{translateChannel(c) || c}</option>)}
                 {hasUnlabeledTx && <option value="__unlabeled__">{t.common.unlabeled}</option>}
               </Select>
             )}
-            <div className="flex shrink-0 items-center gap-1 ml-auto">
+            <div className="flex w-full shrink-0 flex-wrap items-center gap-1 md:ml-auto md:w-auto">
               {([["month", t.transactions.thisMonth], ["30d", t.transactions.last30Days], ["year", t.transactions.thisYear], ["all", t.common.all], ["custom", t.transactions.custom]] as const).map(([key, label]) => (
-                <Button key={key} size="sm" variant={dateRange === key ? "default" : "outline"} className="h-8 text-xs px-2.5" onClick={() => setDateRange(key)}>
+                <Button key={key} size="sm" variant={dateRange === key ? "default" : "outline"} className="h-9 text-xs px-2.5 sm:h-8" onClick={() => setDateRange(key)}>
                   {label}
                 </Button>
               ))}
@@ -1261,7 +1262,73 @@ function TransactionList({ onEdit, onViewFund }: { onEdit: (tx: Transaction) => 
         ) : filteredTxs && filteredTxs.length === 0 ? (
           <EmptyState title={t.transactions.noFilteredTransactions} />
         ) : (
-<Table containerClassName="table-sticky-scroll">
+          <>
+          <div className="space-y-2 md:hidden">
+            {visibleTxs?.map((tx) => {
+              const fund = funds[tx.fund_code]
+              const pendingNav = tx.nav == null && tx.action !== "dividend"
+              return (
+                <div key={tx.id} className="overflow-hidden rounded-xl border border-border bg-card">
+                  <button
+                    type="button"
+                    className="block w-full p-3 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    onClick={() => setViewingTx(tx)}
+                    aria-label={`${tx.date} ${fund?.fund_name ?? tx.fund_code} ${t.actionLabels[tx.action as keyof typeof t.actionLabels] ?? tx.action}`}
+                  >
+                    <span className="flex items-start justify-between gap-2">
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold">{fund?.fund_name ?? tx.fund_code}</span>
+                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                          <span className="font-mono">{tx.fund_code}</span> · {tx.date}
+                        </span>
+                      </span>
+                      <Badge
+                        variant={tx.action === "buy" ? "success" : tx.action === "sell" ? "destructive" : "outline"}
+                        className={actionBadgeClass(tx.action)}
+                      >
+                        {t.actionLabels[tx.action as keyof typeof t.actionLabels] ?? tx.action}
+                      </Badge>
+                    </span>
+                    <span className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+                      <span>
+                        <span className="block text-muted-foreground">{t.common.amount}</span>
+                        <span className="mt-0.5 block font-medium tabular-nums">{tx.amount ? money(tx.amount) : "—"}</span>
+                      </span>
+                      <span>
+                        <span className="block text-muted-foreground">{t.common.shares}</span>
+                        <span className="mt-0.5 block font-medium tabular-nums">{tx.shares?.toFixed(2) ?? "—"}</span>
+                      </span>
+                      <span>
+                        <span className="block text-muted-foreground">{t.common.channel}</span>
+                        <span className="mt-0.5 block">{tx.channel ? translateChannel(tx.channel) || tx.channel : t.common.unlabeled}</span>
+                      </span>
+                      <span>
+                        <span className="block text-muted-foreground">{t.common.nav}</span>
+                        <span className={cn("mt-0.5 block tabular-nums", pendingNav && "text-warning")}>
+                          {pendingNav ? t.transactions.pendingConfirm : tx.nav?.toFixed(4) ?? "—"}
+                        </span>
+                      </span>
+                    </span>
+                  </button>
+                  <div className="flex items-center justify-between gap-2 border-t border-border/60 px-3 py-1.5">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      {tx.source === "agent" && <Badge variant="outline" className="text-[11px]">{t.transactions.agentSource}</Badge>}
+                      {tx.conversion_id && <Badge variant="secondary" className="text-[11px]">{t.transactions.convert}</Badge>}
+                    </div>
+                    <div className="flex shrink-0 gap-1">
+                      <Button variant="ghost" size="icon" className="h-10 w-10" onClick={() => onEdit(tx)} title={t.common.edit} aria-label={t.common.edit}>
+                        <Pencil className="h-4 w-4 text-primary" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-10 w-10" onClick={() => setConfirmDeleteId(tx.id!)} title={t.common.delete} aria-label={t.common.delete}>
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+          <Table containerClassName="table-sticky-scroll hidden md:block">
               <TableHeader>
                 <TableRow>
                   <SortHeader field="id" className="w-16">ID</SortHeader>
@@ -1296,7 +1363,7 @@ function TransactionList({ onEdit, onViewFund }: { onEdit: (tx: Transaction) => 
                           {t.actionLabels[tx.action as keyof typeof t.actionLabels] ?? tx.action}
                         </Badge>
                         {tx.source === "agent" && (
-                          <Badge variant="outline" className="text-[10px]">
+                          <Badge variant="outline" className="text-[11px]">
                             {t.transactions.agentSource}
                           </Badge>
                         )}
@@ -1351,6 +1418,7 @@ function TransactionList({ onEdit, onViewFund }: { onEdit: (tx: Transaction) => 
               })}
             </TableBody>
           </Table>
+          </>
         )}
         {txs && txs.length > 0 && (
           <div className="mt-3 flex items-center justify-between">
@@ -1806,7 +1874,7 @@ function AutoInvestPlansPanel({ prefillCode, prefillChannel, onPrefillConsumed }
                       </p>
                     )}
                   </div>
-                  <Badge variant={plan.enabled ? "default" : "secondary"} className="text-[10px]">
+                  <Badge variant={plan.enabled ? "default" : "secondary"} className="text-[11px]">
                     {plan.enabled ? t.transactions.running : t.transactions.paused}
                   </Badge>
                 </div>
@@ -1832,7 +1900,7 @@ function AutoInvestPlansPanel({ prefillCode, prefillChannel, onPrefillConsumed }
                     <Loader2 className={cn("mr-1 h-3 w-3", executing === plan.id && "animate-spin")} />
                     {executing === plan.id ? t.transactions.executing : t.transactions.executeNow}
                   </Button>
-                  <Button size="sm" variant="outline" className="h-7 text-xs text-loss-600 hover:text-loss-600" onClick={() => setDeleting(plan.id)}>
+                  <Button size="sm" variant="outline" className="h-7 text-xs text-loss-700 hover:text-loss-700" onClick={() => setDeleting(plan.id)}>
                     <Trash2 className="mr-1 h-3 w-3" /> {t.common.delete}
                   </Button>
                 </div>

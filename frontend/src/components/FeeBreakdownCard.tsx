@@ -66,7 +66,7 @@ export default function FeeBreakdownCard({ result, action, className }: Props) {
                       <>{t.components.excessPart}</>
                     )}
                     {" "}{lot.used_shares.toFixed(2)}{t.fundDetail.sharesUnit}
-                    <span className="ml-1 text-muted-foreground/70">
+                    <span className="ml-1 text-muted-foreground">
                       {t.components.heldDays.replace("{n}", String(lot.days_held))}
                     </span>
                   </span>

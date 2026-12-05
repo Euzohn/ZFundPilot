@@ -95,14 +95,14 @@ export default function TpSlAlertsPanel() {
                     <TableRow key={alert.id}>
                       <TableCell className="font-medium">{alert.fund_name || alert.fund_code}</TableCell>
                       <TableCell>
-                        <Badge variant={alert.alert_type === "take_profit" ? "default" : "destructive"} className="text-[10px]">
+                        <Badge variant={alert.alert_type === "take_profit" ? "default" : "destructive"} className="text-[11px]">
                           {alert.alert_type === "take_profit" ? t.returns.takeProfit : t.returns.stopLoss}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right tabular-nums">{pct(alert.triggered_return)}</TableCell>
                       <TableCell className="text-right tabular-nums">{pct(alert.threshold)}</TableCell>
                       <TableCell className="text-right">
-                        <Badge variant="secondary" className="text-[10px]">
+                        <Badge variant="secondary" className="text-[11px]">
                           {t.common.pending}
                         </Badge>
                       </TableCell>
@@ -156,18 +156,18 @@ export default function TpSlAlertsPanel() {
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <span className="truncate max-w-[120px]">{alert.fund_name || alert.fund_code}</span>
-                          <Badge variant={alert.alert_type === "take_profit" ? "default" : "destructive"} className="text-[9px]">
+                          <Badge variant={alert.alert_type === "take_profit" ? "default" : "destructive"} className="text-[11px]">
                             {alert.alert_type === "take_profit" ? t.returns.takeProfit : t.returns.stopLoss}
                           </Badge>
                           <span>{pct(alert.triggered_return)}</span>
-                          <Badge variant="outline" className="text-[9px]">
+                          <Badge variant="outline" className="text-[11px]">
                             {alert.status === "confirmed" ? t.common.confirmed : t.common.ignored}
                           </Badge>
                         </div>
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="h-6 px-2 text-[10px] gap-1"
+                          className="h-6 px-2 text-[11px] gap-1"
                           onClick={() => handleReopen(alert.id)}
                           disabled={updating === alert.id}
                         >

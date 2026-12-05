@@ -615,7 +615,7 @@ export default function FundDetail() {
         <Card className="card-hover">
           <CardHeader className="pb-2 flex-row items-center justify-between flex-wrap gap-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">{t.fundDetail.rankTrend}</CardTitle>
-            <span className="text-xs text-muted-foreground/60">{t.fundDetail.rankLowerBetter}</span>
+            <span className="text-xs text-muted-foreground">{t.fundDetail.rankLowerBetter}</span>
           </CardHeader>
           <CardContent>
             <div role="img" aria-label={t.fundDetail.rankTrend}>
@@ -645,7 +645,7 @@ export default function FundDetail() {
             <div className="flex items-center justify-between">
               <CardTitle className="text-sm font-medium text-muted-foreground">{t.fundDetail.topHoldings}</CardTitle>
               {holdingsData.quarter && (
-                <span className="text-xs text-muted-foreground/60">{t.fundDetail.quarter}: {holdingsData.quarter}</span>
+                <span className="text-xs text-muted-foreground">{t.fundDetail.quarter}: {holdingsData.quarter}</span>
               )}
             </div>
           </CardHeader>
@@ -653,7 +653,7 @@ export default function FundDetail() {
             <div className="grid gap-4 md:grid-cols-[200px_1fr]">
               {/* Asset allocation pie chart */}
               <div>
-                <p className="text-xs text-muted-foreground/70 mb-2">{t.fundDetail.assetAllocation}</p>
+                <p className="text-xs text-muted-foreground mb-2">{t.fundDetail.assetAllocation}</p>
                 <div role="img" aria-label={t.fundDetail.assetAllocation}>
                 <ResponsiveContainer width="100%" height={180}>
                   <PieChart>
@@ -729,7 +729,7 @@ export default function FundDetail() {
           <CardHeader className="pb-2">
             <div className="flex flex-wrap items-center justify-between gap-1">
               <CardTitle className="text-sm font-medium text-muted-foreground">{t.fundDetail.industryAllocation}</CardTitle>
-              <span className="text-xs text-muted-foreground/60">
+              <span className="text-xs text-muted-foreground">
                 {industryData.quarter ? `${t.fundDetail.quarter}: ${industryData.quarter} · ` : ""}
                 {t.fundDetail.industryAllocationHint}
               </span>

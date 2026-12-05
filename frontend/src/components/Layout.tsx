@@ -74,7 +74,7 @@ function NavLinks({ collapsed, onNavigate, dividendCount, tpSlCount, compareCoun
 
   const linkClass = (isActive: boolean) =>
     cn(
-      "flex items-center rounded-lg text-sm font-medium transition-colors duration-200",
+      "flex min-h-10 items-center rounded-lg text-sm font-medium transition-colors duration-200 md:min-h-0",
       collapsed ? "justify-center px-0 py-2" : "gap-3 px-3 py-2",
       isActive
         ? "bg-primary/10 text-primary"
@@ -86,7 +86,7 @@ function NavLinks({ collapsed, onNavigate, dividendCount, tpSlCount, compareCoun
       {navGroups.map((group) => (
         <div key={group.labelKey} className="mb-1">
           {!collapsed && (
-            <p className="px-3 py-1.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground/70">{t.nav[group.labelKey]}</p>
+            <p className="px-3 py-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{t.nav[group.labelKey]}</p>
           )}
           {group.items.map(({ to, labelKey, icon: Icon }) => {
             const showBadge = to === "/transactions" && dividendCount > 0
@@ -119,22 +119,22 @@ function NavLinks({ collapsed, onNavigate, dividendCount, tpSlCount, compareCoun
               </span>
               {!collapsed && <span className="whitespace-nowrap">{t.nav[labelKey]}</span>}
               {!collapsed && showBadge && (
-                <span className="ml-auto inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] font-semibold">
+                <span className="ml-auto inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-destructive text-destructive-foreground text-[11px] font-semibold">
                   {dividendCount > 99 ? "99+" : dividendCount}
                 </span>
               )}
               {!collapsed && showTpSlBadge && (
-                <span className="ml-auto inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] font-semibold">
+                <span className="ml-auto inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-destructive text-destructive-foreground text-[11px] font-semibold">
                   {tpSlCount > 99 ? "99+" : tpSlCount}
                 </span>
               )}
               {!collapsed && showCompareBadge && (
-                <span className="ml-auto inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-semibold">
+                <span className="ml-auto inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-primary-foreground text-[11px] font-semibold">
                   {compareCount > 99 ? "99+" : compareCount}
                 </span>
               )}
               {!collapsed && showProposalBadge && (
-                <span className="ml-auto inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-warning text-warning-foreground text-[10px] font-semibold">
+                <span className="ml-auto inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-warning text-warning-foreground text-[11px] font-semibold">
                   {proposalCount > 99 ? "99+" : proposalCount}
                 </span>
               )}
@@ -158,6 +158,55 @@ function NavLinks({ collapsed, onNavigate, dividendCount, tpSlCount, compareCoun
   )
 }
 
+function UtilityLinks({
+  collapsed,
+  onToggle,
+}: {
+  collapsed: boolean
+  onToggle?: () => void
+}) {
+  const { t } = useLang()
+  const rowClass = cn(
+    "flex min-h-10 items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98]",
+    collapsed ? "w-full justify-center px-0 py-2" : "w-full gap-2 px-3 py-2 text-xs",
+  )
+
+  return (
+    <div className={cn("safe-bottom border-t border-border", collapsed ? "px-2 py-3" : "px-3 py-3")}>
+      <a
+        href="https://github.com/Euzohn/ZFundPilot"
+        target="_blank"
+        rel="noopener noreferrer"
+        className={rowClass}
+        title={collapsed ? "GitHub" : undefined}
+      >
+        <Github className="h-4 w-4 shrink-0" />
+        {!collapsed && <span className="whitespace-nowrap">GitHub</span>}
+      </a>
+      <ThemeToggle
+        variant="icon"
+        label={collapsed ? undefined : t.nav.theme}
+        className={cn(rowClass, "mt-1")}
+      />
+      <LanguageToggle
+        variant="icon"
+        label={collapsed ? undefined : t.nav.language}
+        className={cn(rowClass, "mt-1")}
+      />
+      {onToggle && (
+        <button
+          type="button"
+          onClick={onToggle}
+          className={cn(rowClass, "mt-1")}
+          title={collapsed ? t.nav.expandSidebar : t.nav.collapseSidebar}
+        >
+          {collapsed ? <ChevronRight className="h-4 w-4" /> : <><ChevronLeft className="h-4 w-4" /> {t.nav.collapseSidebar}</>}
+        </button>
+      )}
+    </div>
+  )
+}
+
 export default function Layout() {
   const { t } = useLang()
   const { count: compareCount } = useCompare()
@@ -176,6 +225,9 @@ export default function Layout() {
   // 路由切换后回到顶部：main 是持久滚动容器，否则从长列表切页会停在新页面中间
   useEffect(() => {
     if (mainRef.current) mainRef.current.scrollTop = 0
+    if (!navigator.userAgent.includes("jsdom")) {
+      try { window.scrollTo({ top: 0, left: 0, behavior: "auto" }) } catch {}
+    }
   }, [location.pathname])
 
   useEffect(() => {
@@ -226,7 +278,7 @@ export default function Layout() {
   }
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-background md:flex-row">
+    <div className="app-shell flex flex-col overflow-hidden bg-background md:flex-row">
       {/* 跳过导航链接（无障碍） */}
       <a href="#main-content" className="skip-to-content">{t.nav.skipToContent}</a>
 
@@ -235,10 +287,10 @@ export default function Layout() {
 
       {/* Mobile top bar + drawer（Radix Dialog：焦点陷阱 / 滚动锁定 / 焦点还原） */}
       <DialogPrimitive.Root open={mobileOpen} onOpenChange={setMobileOpen}>
-        <header className="page-header-glass flex h-14 shrink-0 items-center gap-3 px-4 md:hidden">
+        <header className="page-header-glass mobile-topbar flex shrink-0 items-center gap-2 md:hidden">
           <DialogPrimitive.Trigger asChild>
             <button
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98]"
+              className="-ml-2 flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98]"
               aria-label={t.nav.openMenu}
             >
               <Menu className="h-5 w-5" />
@@ -250,7 +302,7 @@ export default function Layout() {
             </div>
             <span className="text-base font-bold tracking-tight">ZFundPilot</span>
           </div>
-          <NotificationBell className="ml-auto" popoverSide="bottom" popoverAlign="end" />
+          <NotificationBell className="-mr-2 ml-auto h-11 w-11" popoverSide="bottom" popoverAlign="end" />
         </header>
 
         <DialogPrimitive.Portal>
@@ -269,7 +321,7 @@ export default function Layout() {
               </div>
               <DialogPrimitive.Close asChild>
                 <button
-                  className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98]"
+                  className="-mr-2 flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98]"
                   aria-label={t.nav.closeMenu}
                 >
                   <X className="h-5 w-5" />
@@ -278,6 +330,7 @@ export default function Layout() {
             </div>
 
             <NavLinks collapsed={false} onNavigate={() => setMobileOpen(false)} dividendCount={dividendCount} tpSlCount={tpSlCount} compareCount={compareCount} proposalCount={proposalCount} />
+            <UtilityLinks collapsed={false} />
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
@@ -305,52 +358,12 @@ export default function Layout() {
 
         <NavLinks collapsed={collapsed} dividendCount={dividendCount} tpSlCount={tpSlCount} compareCount={compareCount} proposalCount={proposalCount} />
 
-        <div className={cn("border-t border-border", collapsed ? "px-2 py-3" : "px-3 py-3")}>
-          <a
-            href="https://github.com/Euzohn/ZFundPilot"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={cn(
-              "flex items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
-              collapsed ? "justify-center w-full py-2" : "justify-start w-full gap-2 px-3 py-2 text-xs",
-            )}
-            title={collapsed ? "GitHub" : undefined}
-          >
-            <Github className="h-4 w-4 shrink-0" />
-            {!collapsed && <span className="whitespace-nowrap">GitHub</span>}
-          </a>
-          <ThemeToggle
-            variant="icon"
-            label={collapsed ? undefined : t.nav.theme}
-            className={cn(
-              "mt-1 text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-              collapsed ? "justify-center w-full py-2" : "justify-start w-full gap-2 px-3 py-2 text-xs",
-            )}
-          />
-          <LanguageToggle
-            variant="icon"
-            label={collapsed ? undefined : t.nav.language}
-            className={cn(
-              "mt-1 text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-              collapsed ? "justify-center w-full py-2" : "justify-start w-full gap-2 px-3 py-2 text-xs",
-            )}
-          />
-          <button
-            onClick={toggle}
-            className={cn(
-              "mt-1 flex items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98]",
-              collapsed ? "justify-center w-full py-2" : "justify-start w-full gap-2 px-3 py-2 text-xs",
-            )}
-            title={collapsed ? t.nav.expandSidebar : t.nav.collapseSidebar}
-          >
-            {collapsed ? <ChevronRight className="h-4 w-4" /> : <><ChevronLeft className="h-4 w-4" /> {t.nav.collapseSidebar}</>}
-          </button>
-        </div>
+        <UtilityLinks collapsed={collapsed} onToggle={toggle} />
       </aside>
 
       {/* Main content */}
       <main id="main-content" ref={mainRef} className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-7xl px-4 py-4 md:px-8 md:py-6">
+        <div className="safe-content-bottom mx-auto max-w-7xl px-4 py-4 md:px-8 md:py-6">
           <div key={location.pathname} className="page-transition">
             <Outlet />
           </div>

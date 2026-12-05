@@ -24,13 +24,13 @@ function getPnlBg(pnl: number | null, maxAbs: number): string {
     if (intensity > 0.6) return "bg-gain-300 text-gain-900"
     if (intensity > 0.4) return "bg-gain-200 text-gain-800"
     if (intensity > 0.2) return "bg-gain-100 text-gain-700"
-    return "bg-gain-50 text-gain-600"
+    return "bg-gain-50 text-gain-700"
   } else {
     if (intensity > 0.8) return "bg-loss-400 text-loss-950"
     if (intensity > 0.6) return "bg-loss-300 text-loss-900"
     if (intensity > 0.4) return "bg-loss-200 text-loss-800"
     if (intensity > 0.2) return "bg-loss-100 text-loss-700"
-    return "bg-loss-50 text-loss-600"
+    return "bg-loss-50 text-loss-700"
   }
 }
 
@@ -263,9 +263,9 @@ export default function PnLCalendar({ data, mode = "day" }: Props) {
                   className={cn("aspect-square rounded flex flex-col items-center justify-center p-0.5 transition-colors", bgClass)}
                   title={cell.pnl !== null ? `${cell.date}: ${money(cell.pnl)}` : cell.date}
                 >
-                  <span className="text-[10px] leading-none opacity-70">{cell.day}</span>
+                  <span className="text-[11px] leading-none opacity-70">{cell.day}</span>
                   {cell.pnl !== null && (
-                    <span className="text-[9px] leading-tight tabular-nums font-medium mt-0.5">
+                    <span className="text-[11px] leading-tight tabular-nums font-medium mt-0.5">
                       {formatCompactPnl(cell.pnl, t.common.tenThousand)}
                     </span>
                   )}
@@ -290,9 +290,9 @@ export default function PnLCalendar({ data, mode = "day" }: Props) {
                       className={cn("aspect-square rounded flex flex-col items-center justify-center p-0.5 transition-colors", bgClass)}
                       title={w.pnl !== null ? `${w.key}: ${money(w.pnl)}` : w.key}
                     >
-                      <span className="text-[9px] leading-none opacity-70">{w.label}</span>
+                      <span className="text-[11px] leading-none opacity-70">{w.label}</span>
                       {w.pnl !== null && (
-                        <span className="text-[9px] leading-tight tabular-nums font-medium mt-0.5">
+                        <span className="text-[11px] leading-tight tabular-nums font-medium mt-0.5">
                           {formatCompactPnl(w.pnl, t.common.tenThousand)}
                         </span>
                       )}

@@ -169,7 +169,7 @@ export default function NotificationBell({
         >
           <Bell className="h-[18px] w-[18px]" />
           {count > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center min-w-[16px] h-[16px] px-1 rounded-full bg-destructive text-destructive-foreground text-[9px] font-semibold ring-1 ring-card">
+            <span className="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center min-w-[16px] h-[16px] px-1 rounded-full bg-destructive text-destructive-foreground text-[11px] font-semibold ring-1 ring-card">
               {count > 99 ? "99+" : count}
             </span>
           )}
@@ -218,7 +218,7 @@ export default function NotificationBell({
             const Icon = SOURCE_ICONS[source]
             return (
               <div key={source}>
-                <p className="flex items-center gap-1.5 bg-muted/50 px-4 py-1.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                <p className="flex items-center gap-1.5 bg-muted/50 px-4 py-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                   <Icon className="h-3 w-3" />
                   {sourceLabel(source)}
                 </p>
@@ -243,19 +243,19 @@ export default function NotificationBell({
                           <span className="text-xs leading-relaxed">
                             {notificationTitle(n.title_code, n.title_params)}
                             {invalid && (
-                              <span className="ml-1.5 rounded bg-muted px-1 py-0.5 text-[10px] text-muted-foreground">
+                              <span className="ml-1.5 rounded bg-muted px-1 py-0.5 text-[11px] text-muted-foreground">
                                 {t.notifications.invalid}
                               </span>
                             )}
                           </span>
                         </span>
-                        <span className="mt-0.5 block text-[10px] text-muted-foreground">
+                        <span className="mt-0.5 block text-[11px] text-muted-foreground">
                           {formatRelativeTimeTz(n.created_at)}
                         </span>
                       </button>
                       <button
                         onClick={() => handleDismiss(n)}
-                        className="mt-0.5 rounded p-0.5 text-muted-foreground/50 transition-colors hover:bg-accent hover:text-foreground"
+                        className="mt-0.5 rounded p-0.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                         aria-label={t.notifications.dismiss}
                         title={t.notifications.dismiss}
                       >

@@ -159,7 +159,7 @@ function AgentWritePanel() {
       <CardContent className="space-y-3">
         {error ? (
           <div className="flex items-center gap-2 py-2">
-            <span className="text-xs text-loss-600">{t.settings.agentWriteLoadFailed}</span>
+            <span className="text-xs text-loss-700">{t.settings.agentWriteLoadFailed}</span>
             <button onClick={reload} className="text-xs text-primary hover:underline">{t.common.retry}</button>
           </div>
         ) : !data ? (
@@ -444,7 +444,7 @@ function AgentTokenPanel({
               <label key={scope} className="flex cursor-pointer items-center gap-1.5 text-xs">
                 <Checkbox checked={scopes.includes(scope)} onCheckedChange={() => toggleScope(scope)} />
                 {scopeLabels[scope]}
-                <span className="font-mono text-[10px] text-muted-foreground">{scope}</span>
+                <span className="font-mono text-[11px] text-muted-foreground">{scope}</span>
               </label>
             ))}
           </div>
@@ -452,7 +452,7 @@ function AgentTokenPanel({
             <p className="text-xs text-warning">{t.settings.agentTokenWriteHint}</p>
           )}
           {scopes.includes("transactions:create") && (
-            <p className="text-xs text-loss-600">{t.settings.agentTokenCreateRiskHint}</p>
+            <p className="text-xs text-loss-700">{t.settings.agentTokenCreateRiskHint}</p>
           )}
         </div>
 
@@ -466,7 +466,7 @@ function AgentTokenPanel({
           </div>
           {error ? (
             <div className="flex items-center gap-2 py-2">
-              <span className="text-xs text-loss-600">{t.settings.agentTokenLoadFailed}</span>
+              <span className="text-xs text-loss-700">{t.settings.agentTokenLoadFailed}</span>
               <button onClick={reload} className="text-xs text-primary hover:underline">{t.common.retry}</button>
             </div>
           ) : !data ? (
@@ -496,7 +496,7 @@ function AgentTokenPanel({
                       <TableCell className="text-xs">
                         <div className="flex flex-wrap gap-1">
                           {token.scopes.split(/\s+/).filter(Boolean).map((scope) => (
-                            <span key={scope} className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px]">
+                            <span key={scope} className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px]">
                               {scope}
                             </span>
                           ))}
@@ -825,7 +825,7 @@ function AuditLogPanel() {
         </div>
         {error ? (
           <div className="flex items-center gap-2 py-2">
-            <span className="text-xs text-loss-600">{t.common.loadFailed}</span>
+            <span className="text-xs text-loss-700">{t.common.loadFailed}</span>
             <button onClick={reload} className="text-xs text-primary hover:underline">{t.common.retry}</button>
           </div>
         ) : !logs ? (
@@ -862,7 +862,7 @@ function AuditLogPanel() {
                           <summary className="cursor-pointer list-none max-w-[280px] truncate hover:text-foreground">
                             {log.detail}
                           </summary>
-                          <pre className="mt-1 max-w-[400px] overflow-x-auto whitespace-pre-wrap break-all rounded bg-muted p-2 text-[10px] leading-relaxed">
+                          <pre className="mt-1 max-w-[400px] overflow-x-auto whitespace-pre-wrap break-all rounded bg-muted p-2 text-[11px] leading-relaxed">
                             {JSON.stringify(JSON.parse(log.detail), null, 2)}
                           </pre>
                         </details>
@@ -1611,16 +1611,16 @@ export default function Settings() {
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <Label className="text-xs text-muted-foreground">{t.settings.customPrompt}</Label>
-                    <span className="text-[10px] text-muted-foreground/50">{aiCustomPrompt.length}/1000</span>
+                    <span className="text-[11px] text-muted-foreground">{aiCustomPrompt.length}/1000</span>
                   </div>
                   <textarea
                     value={aiCustomPrompt}
                     onChange={(e) => setAiCustomPrompt(e.target.value.slice(0, 1000))}
                     rows={4}
                     placeholder={t.settings.customPromptPlaceholder}
-                    className="w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-xs leading-relaxed outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 placeholder:text-muted-foreground/50"
+                    className="w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-xs leading-relaxed outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 placeholder:text-muted-foreground"
                   />
-                  <p className="text-[10px] text-muted-foreground/60">{t.settings.customPromptHint}</p>
+                  <p className="text-[11px] text-muted-foreground">{t.settings.customPromptHint}</p>
                 </div>
 
                 {/* 操作按钮 */}
@@ -1738,7 +1738,7 @@ export default function Settings() {
                 {usageDaily && usageDaily.length >= 2 ? (
                   <div className="rounded-lg border bg-muted/50 px-3 py-2">
                     <Sparkline data={usageDaily.map((d) => d.tokens)} />
-                    <div className="flex justify-between text-[10px] text-muted-foreground mt-0.5">
+                    <div className="flex justify-between text-[11px] text-muted-foreground mt-0.5">
                       <span>{usageDaily[0].date.slice(5)}</span>
                       <span>{t.settings.last7Days}</span>
                       <span>{usageDaily[usageDaily.length - 1].date.slice(5)}</span>
@@ -1804,9 +1804,9 @@ export default function Settings() {
                         {i + 1}
                       </span>
                       <span className="flex-1 text-sm font-semibold">{ch}</span>
-                      {i === 0 && <span className="text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded">{t.settings.defaultLabel}</span>}
+                      {i === 0 && <span className="text-[11px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded">{t.settings.defaultLabel}</span>}
                       <button onClick={() => setDeletingChannelIndex(i)} title={t.common.delete}
-                        className="flex h-7 w-7 items-center justify-center rounded text-muted-foreground/70 transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98] sm:h-6 sm:w-6">
+                        className="flex h-7 w-7 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98] sm:h-6 sm:w-6">
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
@@ -1917,7 +1917,7 @@ export default function Settings() {
             <CardContent>
               {schedulerError ? (
                 <div className="flex items-center gap-2 py-2">
-                  <span className="text-xs text-loss-600">{t.common.loadFailed}</span>
+                  <span className="text-xs text-loss-700">{t.common.loadFailed}</span>
                   <button
                     onClick={reloadScheduler}
                     className="text-xs text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98]"
@@ -1954,11 +1954,11 @@ export default function Settings() {
                     {schedulerStatus.last_results && schedulerStatus.last_results.length > 0 && (
                       <span>
                         {t.settings.lastResult}{" "}
-                        <span className="text-gain-600 font-semibold">
+                        <span className="text-gain-700 font-semibold">
                           {schedulerStatus.last_results.filter(r => r.ok).length} {t.common.success}
                         </span>
                         {" / "}
-                        <span className="text-loss-600 font-semibold">
+                        <span className="text-loss-700 font-semibold">
                           {schedulerStatus.last_results.filter(r => !r.ok).length} {t.common.failed}
                         </span>
                       </span>
@@ -2194,7 +2194,7 @@ export default function Settings() {
                           <span className="text-xs text-muted-foreground">→</span>
                           <span className="text-sm font-medium text-primary">{e.mapped}</span>
                           <button onClick={() => deleteCustomKeyword(i)} title={t.common.delete}
-                            className="flex h-7 w-7 items-center justify-center rounded text-muted-foreground/70 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98] sm:h-5 sm:w-5">
+                            className="flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98] sm:h-5 sm:w-5">
                             <X className="h-3.5 w-3.5" />
                           </button>
                         </div>

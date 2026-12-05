@@ -21,9 +21,9 @@ export default function EmptyState({
   const padding = size === "sm" ? "py-4" : size === "lg" ? "py-12" : "py-8"
   return (
     <div className={cn("flex flex-col items-center justify-center text-center", padding, className)}>
-      {Icon && <Icon className="mb-2 h-8 w-8 text-muted-foreground/60" />}
+      {Icon && <Icon className="mb-2 h-8 w-8 text-muted-foreground" />}
       <p className="text-sm text-muted-foreground">{title}</p>
-      {description && <p className="mt-1 text-xs text-muted-foreground/70">{description}</p>}
+      {description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}
       {action && <div className="mt-3">{action}</div>}
     </div>
   )

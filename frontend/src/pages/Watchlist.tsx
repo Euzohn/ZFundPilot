@@ -230,7 +230,7 @@ export default function Watchlist() {
               {adding ? t.common.processing : t.watchlist.addToWatchlist}
             </Button>
           </div>
-          {addError && <p className="mt-2 text-xs text-loss-600">{addError}</p>}
+          {addError && <p className="mt-2 text-xs text-loss-700">{addError}</p>}
         </CardContent>
       </Card>
 
@@ -308,7 +308,7 @@ export default function Watchlist() {
                       <div className="flex items-center gap-1.5">
                         <span className="truncate" title={item.fund_name}>{item.fund_name || "—"}</span>
                         {heldCodes.has(item.fund_code) && (
-                          <Badge variant="outline" className="shrink-0 text-success border-success/40 bg-success/10 text-[10px] px-1.5 py-0">
+                          <Badge variant="outline" className="shrink-0 text-success border-success/40 bg-success/10 text-[11px] px-1.5 py-0">
                             {t.watchlist.held}
                           </Badge>
                         )}
@@ -351,7 +351,7 @@ export default function Watchlist() {
                         <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => buyFund(item.fund_code)} title={t.watchlist.buy}>
                           <ArrowLeftRight className="h-3.5 w-3.5" />
                         </Button>
-                        <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-loss-600 hover:text-loss-700" onClick={() => setRemovingCode(item.fund_code)} title={t.common.delete}>
+                        <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-loss-700 hover:text-loss-700" onClick={() => setRemovingCode(item.fund_code)} title={t.common.delete}>
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       </div>

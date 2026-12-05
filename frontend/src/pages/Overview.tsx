@@ -86,13 +86,13 @@ function DataStatusBanner({ summary }: { summary: PortfolioSummary }) {
         <div className="flex shrink-0 gap-2">
           <Link
             to="/nav"
-            className="inline-flex h-7 items-center rounded-md border border-input bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+            className="inline-flex h-9 items-center rounded-md border border-input bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent md:h-7"
           >
             {t.overview.viewNav}
           </Link>
           <Link
             to="/transactions?tab=list"
-            className="inline-flex h-7 items-center rounded-md border border-input bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+            className="inline-flex h-9 items-center rounded-md border border-input bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent md:h-7"
           >
             {t.overview.viewTransactions}
           </Link>
@@ -109,12 +109,13 @@ function distContent(opts: {
   data: DistributionItem[] | null
   onRetry: () => void
   emptyTitle: string
+  emptyHint?: string
   chart: ReactNode
 }) {
   if (opts.loading) return <LoadingState size="sm" />
   if (opts.error) return <ErrorState message={opts.error} onRetry={opts.onRetry} size="sm" />
-  if (opts.data && opts.data.length > 0) return opts.chart
-  return <EmptyState title={opts.emptyTitle} size="lg" />
+  if (opts.data?.some((item) => Number(item.market_value) > 0)) return opts.chart
+  return <EmptyState title={opts.emptyTitle} description={opts.emptyHint} size="lg" />
 }
 
 export default function Overview() {
@@ -248,7 +249,8 @@ export default function Overview() {
               error: sectorDistError,
               data: sectorDist,
               onRetry: reloadSectorDist,
-              emptyTitle: t.common.noData,
+              emptyTitle: t.overview.distributionEmpty,
+              emptyHint: t.overview.distributionEmptyHint,
               chart: (
                 <div role="img" aria-label={t.overview.sectorDist}>
                 <ResponsiveContainer width="100%" height={240}>
@@ -274,7 +276,8 @@ export default function Overview() {
               error: typeDistError,
               data: typeDist,
               onRetry: reloadTypeDist,
-              emptyTitle: t.common.noData,
+              emptyTitle: t.overview.distributionEmpty,
+              emptyHint: t.overview.distributionEmptyHint,
               chart: (
                 <div role="img" aria-label={t.overview.typeDist}>
                 <ResponsiveContainer width="100%" height={240}>
@@ -300,7 +303,8 @@ export default function Overview() {
               error: riskDistError,
               data: riskDist,
               onRetry: reloadRiskDist,
-              emptyTitle: t.common.noData,
+              emptyTitle: t.overview.distributionEmpty,
+              emptyHint: t.overview.distributionEmptyHint,
               chart: (
                 <div role="img" aria-label={t.overview.riskDist}>
                 <ResponsiveContainer width="100%" height={240}>
@@ -326,7 +330,8 @@ export default function Overview() {
               error: channelDistError,
               data: channelDist,
               onRetry: reloadChannelDist,
-              emptyTitle: t.common.noData,
+              emptyTitle: t.overview.distributionEmpty,
+              emptyHint: t.overview.distributionEmptyHint,
               chart: (
                 <div role="img" aria-label={t.overview.channelDist}>
                 <ResponsiveContainer width="100%" height={240}>

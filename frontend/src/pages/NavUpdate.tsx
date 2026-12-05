@@ -181,7 +181,7 @@ export default function NavUpdate() {
       return (
         <span className="inline-flex items-center gap-1 text-destructive" title={translateMessage(r.code, r.message)} aria-label={`${t.common.failed}: ${translateMessage(r.code, r.message)}`}>
           <XCircle className="h-4 w-4" />
-          <span className="text-[10px]">{t.common.failed}</span>
+          <span className="text-[11px]">{t.common.failed}</span>
         </span>
       )
     }
@@ -272,7 +272,7 @@ export default function NavUpdate() {
               {status?.phase ? (
                 <>
                   <p className="text-sm text-muted-foreground">{phaseLabel}…</p>
-                  <p className="text-xs text-muted-foreground/60">
+                  <p className="text-xs text-muted-foreground">
                     {status?.done ?? 0}/{status?.total ?? 0} {t.navUpdate.units}
                   </p>
                 </>
@@ -282,7 +282,7 @@ export default function NavUpdate() {
                     {t.navUpdate.fetchingNav} ({status?.done ?? 0}/{status?.total ?? 0})
                   </p>
                   {status?.current && (
-                    <p className="font-mono text-xs text-muted-foreground/70">{status.current}</p>
+                    <p className="font-mono text-xs text-muted-foreground">{status.current}</p>
                   )}
                 </>
               )}

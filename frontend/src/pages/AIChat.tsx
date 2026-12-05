@@ -268,7 +268,7 @@ export default function AIChat() {
               >
                 {showSysPrompt ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
                 <span>{t.aiChat.systemPrompt}</span>
-                <span className="text-[10px] text-muted-foreground/50">
+                <span className="text-[11px] text-muted-foreground">
                   ({includeContext ? t.aiChat.withPositions : t.aiChat.withoutPositions} · {systemPrompt.length} {t.aiChat.charsUnit})
                 </span>
               </button>
@@ -386,7 +386,7 @@ export default function AIChat() {
                 disabled={streaming}
                 rows={1}
                 placeholder={t.aiChat.inputPlaceholder}
-                className="flex-1 resize-none bg-transparent text-sm leading-relaxed outline-none placeholder:text-muted-foreground/60 disabled:opacity-50"
+                className="flex-1 resize-none bg-transparent text-sm leading-relaxed outline-none placeholder:text-muted-foreground disabled:opacity-50"
                 style={{ maxHeight: "120px" }}
               />
               <Button
@@ -402,7 +402,7 @@ export default function AIChat() {
             </div>
             {/* token 用量 */}
             <div className="flex items-center justify-between mt-1 px-1">
-              <p className="text-[10px] text-muted-foreground/60">
+              <p className="text-[11px] text-muted-foreground">
                 {lastUsage
                   ? `${t.aiChat.thisTime} ${formatTokens(lastUsage.total)} (${t.aiChat.inputLabel} ${formatTokens(lastUsage.prompt)} / ${t.aiChat.outputLabel} ${formatTokens(lastUsage.completion)})`
                   : t.aiChat.tokenHint}
@@ -412,7 +412,7 @@ export default function AIChat() {
                 <button
                   type="button"
                   onClick={() => setShowUsage(true)}
-                  className="text-[10px] text-muted-foreground/50 hover:text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98]"
+                  className="text-[11px] text-muted-foreground hover:text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98]"
                 >
                   {t.aiChat.usageDetail}
                 </button>
@@ -630,7 +630,7 @@ export function TxConfirmCard({
           <div className="flex items-center gap-1.5">
             <span className="text-muted-foreground">{t.common.amount}</span>
             <span className="tabular-nums">{money(finalTx.amount)}</span>
-            {estimatedAmount != null && tx.action === "sell" && <span className="text-[10px] text-muted-foreground">{t.aiChat.estimated}</span>}
+            {estimatedAmount != null && tx.action === "sell" && <span className="text-[11px] text-muted-foreground">{t.aiChat.estimated}</span>}
           </div>
         )}
         {tx.shares != null && (

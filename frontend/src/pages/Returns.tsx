@@ -403,7 +403,7 @@ export default function Returns() {
                       "flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98]",
                       active
                         ? "border-border bg-background text-foreground"
-                        : "border-transparent text-muted-foreground/50 hover:text-muted-foreground"
+                        : "border-transparent text-muted-foreground hover:text-muted-foreground"
                     )}
                   >
                     <span className="inline-block w-2 h-2 rounded-full" style={{ background: active ? bd.color : "currentColor" }} />
@@ -496,12 +496,12 @@ export default function Returns() {
                       <span className="flex items-center gap-1.5">
                         {p.fund_name}
                         {p.risk_level && (
-                          <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground">
+                          <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
                             <span className={`h-1.5 w-1.5 rounded-full ${RISK_LEVEL_DOT[p.risk_level] ?? "bg-zinc-400"}`} />
                             {translateRiskLevel(p.risk_level)}
                           </span>
                         )}
-                        {!p.is_open && <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4">{t.returns.closed}</Badge>}
+                        {!p.is_open && <Badge variant="secondary" className="text-[11px] px-1 py-0 h-4">{t.returns.closed}</Badge>}
                       </span>
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">{p.channel ? translateChannel(p.channel) || p.channel : "—"}</TableCell>

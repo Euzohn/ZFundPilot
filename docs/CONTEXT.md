@@ -387,7 +387,7 @@ ZFundPilot/
 
 ### 路由（App.tsx）
 
-- 使用 `BrowserRouter`（History 路由），地址不带 `#`；生产环境由 FastAPI 的 SPA 静态回退保证子路径直接打开/刷新可用
+- 使用 `BrowserRouter`（History 路由），地址不带 `#`；生产环境由 FastAPI 的 SPA 静态回退保证子路径直接打开/刷新可用。启动时把旧 HashRouter 链接（`#/overview?tab=...`）经 `history.replaceState` 归一化为 `/overview?tab=...`，仅接受站内单斜杠路径，协议相对地址与普通锚点不处理
 - `/` → `<Home />`（独立全屏页，不在 Layout 内，无侧边栏）
 - `/overview`、`/transactions`、`/nav`、`/positions`、`/returns`、`/risk`、`/compare`、`/screener`、`/valuation`、`/watchlist`、`/backtest`、`/ai`、`/settings` → 在 `<Layout />` 内（含侧边栏）
 - 页面内 Tab 状态同步到 `?tab=` 查询参数（`useTabParam` hook，`replace` 写入，白名单校验），刷新/分享/前进后退可恢复 Tab

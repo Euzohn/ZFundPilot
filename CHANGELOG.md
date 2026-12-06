@@ -4,7 +4,7 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-## [Unreleased]
+## [0.31.0] - 2026-12-06
 
 ### Changed
 - 前端路由由 Hash 模式切换为 History 模式：地址从 `/#/overview` 变为 `/overview`，其余页面与查询参数同理去除 `#`。生产模式下 FastAPI 对未命中静态文件的 HTML 导航请求回退 `index.html`，子路径直接打开/刷新不再 404；缺失的 JS/CSS 与 `/api/*` 路径仍保持真实 404。新增生产挂载组合回归测试，无需新增依赖

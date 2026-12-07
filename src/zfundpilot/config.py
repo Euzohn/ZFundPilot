@@ -290,6 +290,16 @@ def update_password(new_password: str) -> None:
     _persist_auth()
 
 
+def setup_auth(username: str, password: str) -> None:
+    """首次设置用户名与密码（仅在尚未启用认证时调用）。"""
+    global AUTH_USERNAME, AUTH_PASSWORD_HASH, AUTH_SECRET, AUTH_ENABLED
+    AUTH_USERNAME = username
+    AUTH_PASSWORD_HASH = _hash_password(password)
+    AUTH_SECRET = _secrets.token_hex(32)
+    AUTH_ENABLED = True
+    _persist_auth()
+
+
 def migrate_password_hash(new_password: str) -> None:
     """只更新密码哈希为 bcrypt，不刷新 AUTH_SECRET（不踢掉其他设备）。
 

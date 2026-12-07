@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
   getTpSlConfig: vi.fn(),
   getAuthStatus: vi.fn(),
   getMe: vi.fn(),
+  setupAuth: vi.fn(),
+  login: vi.fn(),
   getAIConfig: vi.fn(),
   testAIConnection: vi.fn(),
   updateAIConfig: vi.fn(),
@@ -146,6 +148,8 @@ beforeEach(() => {
   mocks.getTpSlConfig.mockResolvedValue(tpSlConfig())
   mocks.getAuthStatus.mockResolvedValue({ required: true, version: "0.28.1" })
   mocks.getMe.mockResolvedValue({ username: "admin" })
+  mocks.setupAuth.mockResolvedValue({ ok: true, message: "ok" })
+  mocks.login.mockResolvedValue({ ok: true, token: "tok", message: "ok" })
   mocks.getAIConfig.mockResolvedValue({ base_url: "https://api.moonshot.cn/v1", model: "moonshot-v1-8k", has_key: true, web_search: true, custom_prompt: "" })
   mocks.getVisionConfig.mockResolvedValue({ base_url: "https://open.bigmodel.cn/v1", model: "glm-4v-plus", has_key: true })
   mocks.getAIUsage.mockResolvedValue({ today: 0, total: 0, recent: [] })
@@ -392,6 +396,22 @@ describe("Settings Agent 令牌明文切 tab 不丢失", () => {
 
     await waitFor(() => expect(mocks.revokeAgentToken).toHaveBeenCalledWith(1))
     await waitFor(() => expect(screen.queryByDisplayValue("zf_secret_plaintext")).not.toBeInTheDocument())
+  })
+})
+
+describe("Settings 无密码首次设置", () => {
+  it("仍显示账户与 Agent 页签，并展示设置密码表单", async () => {
+    mocks.getAuthStatus.mockResolvedValue({ required: false, version: "0.31.0" })
+    mocks.getMe.mockResolvedValue({ username: "" })
+
+    renderPage("/?tab=account")
+
+    expect(await screen.findByRole("tab", { name: /账户与安全/ })).toBeInTheDocument()
+    expect(screen.getByRole("tab", { name: /Agent 接入/ })).toBeInTheDocument()
+    expect(await screen.findByText("设置访问密码")).toBeInTheDocument()
+    expect(screen.getByLabelText("用户名")).toBeInTheDocument()
+    expect(screen.getByLabelText("密码")).toBeInTheDocument()
+    expect(screen.getByLabelText("确认密码")).toBeInTheDocument()
   })
 })
 

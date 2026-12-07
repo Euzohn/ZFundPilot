@@ -117,6 +117,7 @@ cd frontend && npm install && npm run dev
 
 - 要求 macOS 12+，仅 Apple Silicon（arm64）
 - 数据目录：`~/Library/Application Support/ZFundPilot`（安装/升级不会覆盖）
+- 首次启动可在「设置 → 账户与安全」设置访问密码；设置后即可在「Agent 接入」签发令牌
 - 关窗默认最小化到托盘；应用保持运行（含托盘）时才会执行 21:00 定时净值更新，
   彻底退出后下次启动会自动补执行错过的任务
 - 与 Docker/服务器版迁移数据：源端导出备份 ZIP → 桌面端「设置 → 备份恢复」

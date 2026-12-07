@@ -141,6 +141,7 @@ desktop/release/mac-arm64/ZFundPilot.app/Contents/MacOS/ZFundPilot --smoke
 运行说明：
 
 - 数据目录 `~/Library/Application Support/ZFundPilot`；支持 `ZFUNDPILOT_HOME` 覆盖
+- 首次启动建议在「设置 → 账户与安全」设置访问密码，之后可在「Agent 接入」启用写能力并签发令牌
 - 本地端口固定 `127.0.0.1:17653`（保证 localStorage 中的登录态/偏好不因端口变化丢失）；
   被非 ZFundPilot 进程占用时回退随机端口
 - Electron 启动时生成一次性 `X-Desktop-Token` 注入 sidecar，所有 `/api/*` 请求由

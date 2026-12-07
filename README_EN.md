@@ -120,6 +120,8 @@ Gatekeeper blocks the first launch, right-click the app → Open → Open Anyway
 - macOS 12+, Apple Silicon (arm64) only
 - Data directory: `~/Library/Application Support/ZFundPilot` (preserved across
   installs and upgrades)
+- Set an access password under Settings → Account & Security on first launch; then
+  issue Agent tokens under Agent Access
 - Closing the window minimizes to the tray; the 21:00 NAV scheduler only runs while
   the app is alive (including in the tray). Missed runs are caught up on next launch
 - Migrate to/from Docker/server deployments with the backup ZIP (Settings → Backup &

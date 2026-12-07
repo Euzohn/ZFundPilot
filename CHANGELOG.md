@@ -9,6 +9,9 @@
 ### Added
 - macOS Apple Silicon 桌面客户端（Electron + PyInstaller sidecar）：新增 `desktop/`（单实例锁、固定 `127.0.0.1:17653`、sidecar 监督/崩溃重启、托盘、原生下载保存、外链系统浏览器、GitHub Release 更新检查、日志）与 `packaging/`（PyInstaller one-folder、V8/curl_cffi/akshare 收集、`--smoke-test`）。后端增加冻结模式数据目录兜底（macOS `~/Library/Application Support/ZFundPilot`、Windows `%APPDATA%\ZFundPilot`，`ZFUNDPILOT_HOME` 仍优先）、`ZFUNDPILOT_FRONTEND_DIST` 覆盖、桌面启动令牌（`X-Desktop-Token` 防 localhost CSRF/DNS-rebinding）与 `ZFUNDPILOT_DISABLE_SCHEDULER` smoke 隔离。macOS 使用 ad-hoc 签名 + hardened runtime，entitlements/entitlementsInherit 均包含 V8 所需 JIT/未签名可执行内存；DMG 改用系统 `hdiutil` 生成（规避 electron-builder dmgbuild 死锁）。新增 `.github/workflows/desktop-macos.yml`（`macos-15` arm64、Python 3.11、侧车/打包 App 冒烟、tag 触发时上传 draft release）。本地实测 sidecar 178MB、DMG 207MB，`api/static/native` 冒烟与打包 App 冒烟全绿；新增后端 11 例
 
+### Fixed
+- 设置页在未设密码时不再隐藏「账户与安全」「Agent 接入」两个页签；新增 `POST /api/auth/setup` 首次设置访问密码（用户名 ≥2 位、密码 6–72 字节，已启用认证后不可重入），设置成功后前端自动登录并刷新。桌面端首次启动可直接在设置页设密码，再启用 Agent 写能力/签发令牌。新增后端 5 例、前端 2 例
+
 ## [0.31.0] - 2026-12-06
 
 ### Changed

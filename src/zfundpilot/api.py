@@ -599,6 +599,31 @@ class ChangeUsernameRequest(BaseModel):
     new_username: str
 
 
+class SetupAuthRequest(BaseModel):
+    username: str = "admin"
+    password: str
+
+    @field_validator("username")
+    @classmethod
+    def validate_username(cls, v: str) -> str:
+        v = v.strip()
+        if len(v) < 2:
+            raise ValueError("用户名至少 2 位")
+        return v
+
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, v: str) -> str:
+        if len(v) < 6:
+            raise ValueError("密码至少 6 位")
+        if len(v.encode("utf-8")) > 72:
+            raise ValueError("密码过长（UTF-8 编码不能超过 72 字节）")
+        return v
+
+
+_AUTH_SETUP_LOCK = threading.Lock()
+
+
 @app.middleware("http")
 async def auth_middleware(request: Request, call_next):
     """所有 /api/* 请求需要认证（/api/auth/login 和 /api/auth/status 除外）。未设置密码时跳过；桌面模式另需启动令牌。"""
@@ -725,6 +750,18 @@ def auth_login(request: Request, body: LoginRequest) -> dict[str, Any]:
         logger.info("用户 %s 密码哈希自动升级为 bcrypt", body.username)
 
     return {"ok": True, "token": _create_token(), "message": "登录成功"}
+
+
+@app.post("/api/auth/setup")
+def auth_setup(request: Request, body: SetupAuthRequest) -> dict[str, Any]:
+    """首次设置访问密码（仅在尚未启用密码认证时可用）。"""
+    with _AUTH_SETUP_LOCK:
+        if config.AUTH_ENABLED:
+            raise HTTPException(400, "密码认证已启用")
+        config.setup_auth(body.username, body.password)
+    ip = _get_client_ip(request)
+    db.log_audit("auth_setup", ip=ip, username=body.username)
+    return {"ok": True, "message": "密码已设置"}
 
 
 @app.post("/api/auth/change-password")

@@ -172,6 +172,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ username, password }),
     }),
+  setupAuth: (username: string, password: string) =>
+    request<{ ok: boolean; message: string }>("/auth/setup", {
+      method: "POST",
+      body: JSON.stringify({ username, password }),
+    }),
   changePassword: (currentPassword: string, newPassword: string) =>
     request<{ ok: boolean; message: string }>("/auth/change-password", {
       method: "POST",

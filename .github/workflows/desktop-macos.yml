@@ -3,6 +3,7 @@ name: Desktop macOS
 on:
   workflow_dispatch:
   push:
+    branches: ["feat/desktop-*", "feat/macos-*"]
     tags: ["v*"]
 
 permissions:

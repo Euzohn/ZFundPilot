@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# 构建 macOS arm64 sidecar（PyInstaller one-folder）。前端依赖需已安装。
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+# 把 PyInstaller 缓存放到仓库内，避免沙箱/只读 HOME 环境失败。
+export PYINSTALLER_CONFIG_DIR="${PYINSTALLER_CONFIG_DIR:-$PWD/build/pyinstaller-cache}"
+
+if [ "${SKIP_FRONTEND_BUILD:-0}" != "1" ]; then
+  (cd frontend && npm run build)
+fi
+
+python3 -m PyInstaller --noconfirm --clean packaging/zfundpilot.spec

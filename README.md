@@ -108,6 +108,21 @@ cd frontend && npm install && npm run dev
 > Windows 原生运行同样支持（自动安装 `tzdata`）；注意 SQLite 本地时间取宿主机时区，
 > 建议与应用时区（默认 `Asia/Shanghai`）保持一致，详见 [DEPLOY.md](DEPLOY.md)。
 
+### macOS 桌面客户端（Apple Silicon）
+
+从 [Releases](https://github.com/Euzohn/ZFundPilot/releases) 下载
+`ZFundPilot-x.y.z-arm64.dmg`，打开后把 App 拖入 Applications 即可。当前包为
+**ad-hoc 签名、未公证**：首次打开若被 Gatekeeper 拦截，请右键 App →「打开」→
+「仍要打开」（仅首次）。
+
+- 要求 macOS 12+，仅 Apple Silicon（arm64）
+- 数据目录：`~/Library/Application Support/ZFundPilot`（安装/升级不会覆盖）
+- 关窗默认最小化到托盘；应用保持运行（含托盘）时才会执行 21:00 定时净值更新，
+  彻底退出后下次启动会自动补执行错过的任务
+- 与 Docker/服务器版迁移数据：源端导出备份 ZIP → 桌面端「设置 → 备份恢复」
+- 源码构建：`pip install -e ".[desktop]"` → `./scripts/build-sidecar-macos.sh` →
+  `cd desktop && npm ci && npm run dist:mac`
+
 详细部署指南见 [DEPLOY.md](DEPLOY.md)。
 
 ## 功能亮点

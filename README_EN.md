@@ -109,6 +109,24 @@ cd frontend && npm install && npm run dev
 > local time follows the host timezone — keep it consistent with the app timezone
 > (default `Asia/Shanghai`); see [DEPLOY.md](DEPLOY.md).
 
+### macOS Desktop Client (Apple Silicon)
+
+Download `ZFundPilot-x.y.z-arm64.dmg` from
+[Releases](https://github.com/Euzohn/ZFundPilot/releases), open it, and drag the app
+into Applications. The current build is **ad-hoc signed and not notarized**: if
+Gatekeeper blocks the first launch, right-click the app → Open → Open Anyway
+(first launch only).
+
+- macOS 12+, Apple Silicon (arm64) only
+- Data directory: `~/Library/Application Support/ZFundPilot` (preserved across
+  installs and upgrades)
+- Closing the window minimizes to the tray; the 21:00 NAV scheduler only runs while
+  the app is alive (including in the tray). Missed runs are caught up on next launch
+- Migrate to/from Docker/server deployments with the backup ZIP (Settings → Backup &
+  Restore)
+- Build from source: `pip install -e ".[desktop]"` → `./scripts/build-sidecar-macos.sh`
+  → `cd desktop && npm ci && npm run dist:mac`
+
 See [DEPLOY.md](DEPLOY.md) for detailed deployment guide.
 
 ## Feature Highlights

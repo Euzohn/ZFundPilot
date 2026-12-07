@@ -19,6 +19,7 @@ import math
 import os
 import re
 import sqlite3
+import sys
 import threading
 import time
 import urllib.parse
@@ -124,20 +125,23 @@ async def _lifespan(app: FastAPI):
                 logger.info("修复了 %d 笔 T+1 交易的净值回填", len(fixed))
             # 仅成功完成（含无需修复的空结果）时标记，避免错误数据永久得不到修复
             db.upsert_preference("t1_nav_fix_done", "1")
-    try:
-        scheduler.init_scheduler()
-    except ValueError:
-        # cron 表达式非法（preferences 或环境变量）：降级默认 cron 重试，不阻塞启动
-        logger.exception("调度器 cron 解析失败，回退默认 cron: %s", config.NAV_CRON)
+    if os.environ.get("ZFUNDPILOT_DISABLE_SCHEDULER") == "1":
+        logger.info("ZFUNDPILOT_DISABLE_SCHEDULER=1，跳过调度器初始化")
+    else:
         try:
-            # 清理可能半初始化的调度器引用（未 start 时 shutdown 会抛错），确保可重建
-            scheduler.reset_scheduler()
-            scheduler.set_cron(config.NAV_CRON)
             scheduler.init_scheduler()
+        except ValueError:
+            # cron 表达式非法（preferences 或环境变量）：降级默认 cron 重试，不阻塞启动
+            logger.exception("调度器 cron 解析失败，回退默认 cron: %s", config.NAV_CRON)
+            try:
+                # 清理可能半初始化的调度器引用（未 start 时 shutdown 会抛错），确保可重建
+                scheduler.reset_scheduler()
+                scheduler.set_cron(config.NAV_CRON)
+                scheduler.init_scheduler()
+            except Exception:
+                logger.exception("调度器降级启动仍失败，定时任务暂不可用")
         except Exception:
-            logger.exception("调度器降级启动仍失败，定时任务暂不可用")
-    except Exception:
-        logger.exception("调度器初始化失败，定时任务暂不可用")
+            logger.exception("调度器初始化失败，定时任务暂不可用")
     # 启动时把遗留 queued/running 刷新任务标记 interrupted，避免永久 running。
     interrupted = refresh_service.mark_interrupted_on_startup()
     if interrupted:
@@ -597,12 +601,28 @@ class ChangeUsernameRequest(BaseModel):
 
 @app.middleware("http")
 async def auth_middleware(request: Request, call_next):
-    """所有 /api/* 请求需要认证（/api/auth/login 和 /api/auth/status 除外）。未设置密码时跳过。"""
-    if not config.AUTH_ENABLED:
-        return await call_next(request)
-
+    """所有 /api/* 请求需要认证（/api/auth/login 和 /api/auth/status 除外）。未设置密码时跳过；桌面模式另需启动令牌。"""
     path = request.url.path
     if request.method == "OPTIONS":  # 预检交由 CORS 中间件处理（与 agent_auth 一致）
+        return await call_next(request)
+    # 桌面客户端启动令牌：即使未设密码也必须校验，阻断本机恶意网页/进程直接
+    # 调用 127.0.0.1 上的 API（localhost CSRF / DNS-rebinding）。
+    if config.DESKTOP_TOKEN and path.startswith("/api"):
+        supplied = request.headers.get("X-Desktop-Token", "")
+        if not hmac.compare_digest(supplied, config.DESKTOP_TOKEN):
+            request_id = (getattr(request.state, "request_id", "")
+                          or api_errors.get_request_id())
+            return JSONResponse(
+                status_code=401,
+                content=api_errors.build_error_payload(
+                    request_id=request_id,
+                    status_code=401,
+                    detail="桌面客户端令牌缺失或无效",
+                    code="desktop_token_required",
+                ),
+                headers={"X-Request-ID": request_id},
+            )
+    if not config.AUTH_ENABLED:
         return await call_next(request)
     # Agent 工具端点使用独立 Agent token，由 require_agent_scope 依赖校验；
     # 不经过网页登录 token 中间件（仍默认拒绝：每个工具路由都挂 Agent 鉴权依赖）。
@@ -6259,11 +6279,26 @@ if __name__ == "__main__":
 # ---------------------------------------------------------------------------
 # 静态文件（生产模式：前端构建后由 FastAPI 统一服务）
 # ---------------------------------------------------------------------------
-# src/zfundpilot/api.py → 上溯三级 = 项目根 → frontend/dist
-_frontend_dist = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-    "frontend", "dist",
-)
+def _resolve_frontend_dist() -> str:
+    """定位前端构建产物目录。
+
+    优先级：``ZFUNDPILOT_FRONTEND_DIST`` 显式覆盖 > PyInstaller 冻结目录
+    （``sys._MEIPASS`` / 可执行文件旁）> 源码树 ``frontend/dist``。
+    """
+    override = os.environ.get("ZFUNDPILOT_FRONTEND_DIST", "")
+    if override:
+        return os.path.abspath(override)
+    if getattr(sys, "frozen", False):
+        base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(sys.executable)))
+        return os.path.join(base, "frontend", "dist")
+    # src/zfundpilot/api.py → 上溯三级 = 项目根 → frontend/dist
+    return os.path.join(
+        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+        "frontend", "dist",
+    )
+
+
+_frontend_dist = _resolve_frontend_dist()
 
 
 class _SpaMount(Mount):

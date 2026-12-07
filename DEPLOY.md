@@ -108,6 +108,48 @@ uvicorn zfundpilot.api:app --port 8000
 > ⚠️ 如果通过 `--host 0.0.0.0` 对外暴露，**务必设置 `ZFUNDPILOT_PASSWORD`**，
 > 否则任何人都能查看你的持仓数据。
 
+### 2.5 桌面客户端（macOS Apple Silicon）
+
+桌面端 = Electron 外壳 + PyInstaller 打包的 Python sidecar，数据与服务器版隔离。
+当前只发布 Apple Silicon（arm64）；需要 macOS 12+、Xcode Command Line Tools、
+Node 22、Python 3.11（与 Docker 运行时一致）。
+
+```bash
+pip install -e ".[desktop]"
+./scripts/build-sidecar-macos.sh          # 前端构建 + PyInstaller one-folder
+cd desktop && npm ci && npm run dist:mac  # 打 .app + hdiutil 生成 DMG
+```
+
+产物：
+
+- `dist/zfundpilot/`：Python sidecar（约 178MB）
+- `desktop/release/mac-arm64/ZFundPilot.app`
+- `desktop/release/ZFundPilot-<version>-arm64.dmg`
+
+验证：
+
+```bash
+./scripts/smoke-sidecar.sh   # API + 内嵌前端 + V8/curl_cffi/akshare
+desktop/release/mac-arm64/ZFundPilot.app/Contents/Resources/backend/zfundpilot --smoke-test
+desktop/release/mac-arm64/ZFundPilot.app/Contents/MacOS/ZFundPilot --smoke
+```
+
+运行说明：
+
+- 数据目录 `~/Library/Application Support/ZFundPilot`；支持 `ZFUNDPILOT_HOME` 覆盖
+- 本地端口固定 `127.0.0.1:17653`（保证 localStorage 中的登录态/偏好不因端口变化丢失）；
+  被非 ZFundPilot 进程占用时回退随机端口
+- Electron 启动时生成一次性 `X-Desktop-Token` 注入 sidecar，所有 `/api/*` 请求由
+  `session.webRequest` 自动带头，阻断恶意网页对本机端口的 CSRF/DNS-rebinding
+- 当前为 ad-hoc 签名、未公证：首次打开需右键 App → 打开 → 仍要打开；如需双击即用，
+  后续接入 Apple Developer 公证即可（entitlements/CI 已预留）
+- 关窗最小化到托盘；21:00 定时任务仅在应用存活时执行，彻底退出后的错失任务由
+  scheduler 启动补执行兜底
+- 与服务器版互迁：备份 ZIP 导出/恢复，不要共享同一个 SQLite 文件
+
+CI：`.github/workflows/desktop-macos.yml`（`workflow_dispatch` 手动或 `v*` tag 触发，
+`macos-15` arm64，产物上传 artifact；tag 触发时写入 draft release）。
+
 ---
 
 ## 3. Docker 部署（服务器推荐）

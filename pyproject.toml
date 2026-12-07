@@ -43,6 +43,9 @@ dev = [
     "ruff>=0.4.0",
     "mcp>=1.0.0,<2.0.0",
 ]
+desktop = [
+    "pyinstaller>=6.0.0",
+]
 
 [project.urls]
 Homepage = "https://github.com/Euzohn/ZFundPilot"

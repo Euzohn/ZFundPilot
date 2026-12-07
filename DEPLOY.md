@@ -120,6 +120,10 @@ pip install -e ".[desktop]"
 cd desktop && npm ci && npm run dist:mac  # 打 .app + hdiutil 生成 DMG
 ```
 
+> 国内网络本地构建若 Electron 下载慢，可临时设置
+> `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/`；GitHub Actions
+> 使用官方 npm/GitHub Releases 源，不需要镜像。
+
 产物：
 
 - `dist/zfundpilot/`：Python sidecar（约 178MB）

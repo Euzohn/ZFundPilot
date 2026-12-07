@@ -179,6 +179,7 @@ export default function Home() {
           </div>
         </div>
 
+        <div className="my-auto w-full space-y-3">
         <section className="home-hero p-4 sm:p-5 lg:p-6">
           <div className="relative z-10 grid gap-8 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:items-end">
             <div>
@@ -298,7 +299,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.72fr)]">
+        <section className="grid gap-3 lg:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.72fr)]">
           <div className="home-panel home-border border p-3 sm:p-4">
             <div className="mb-3 flex items-end justify-between gap-4 border-b home-border pb-2">
               <div>
@@ -363,6 +364,7 @@ export default function Home() {
             </p>
           </aside>
         </section>
+        </div>
       </main>
 
       <footer className="home-border border-t">

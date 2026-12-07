@@ -609,7 +609,7 @@ cd frontend && npx tsc --noEmit   # 前端类型检查
 
 - feat: macOS Apple Silicon 桌面客户端（Electron + PyInstaller sidecar）——`desktop/` 单实例/固定 17653/sidecar 监督/托盘/下载/外链/更新检查/日志；`packaging/` one-folder 收集 akshare/py_mini_racer/curl_cffi，`--smoke-test` 自检 API+内嵌前端+V8/curl_cffi；后端冻结数据目录兜底、`ZFUNDPILOT_FRONTEND_DIST`、桌面启动令牌、`ZFUNDPILOT_DISABLE_SCHEDULER`；ad-hoc 签名 + hardened runtime（app 与 sidecar 均带 allow-jit）；DMG 由 hdiutil 生成；CI `desktop-macos.yml`（macos-15/Python 3.11/打包冒烟/draft release）。本地 sidecar 178MB、DMG 207MB，`api/static/native` 与打包 App 冒烟全绿，新增后端 11 例
 - fix: 设置页无密码时仍显示账户与 Agent 页签，新增 `POST /api/auth/setup` 首设密码并自动登录（后端 5 例、前端 2 例）
-- style: 首页桌面端单屏化（压缩 hero/快捷入口/数据健康间距与字号；1440×900、1280×800 实测无滚动，移动端保留滚动）
+- style: 首页桌面端单屏自适应（压缩 hero/快捷入口/数据健康间距与字号，剩余空间上下均分；1440×900、1280×800 实测无滚动，移动端保留滚动）
 
 ### [0.31.0] - 2026-12-06
 

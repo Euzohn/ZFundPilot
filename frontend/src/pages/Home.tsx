@@ -162,8 +162,8 @@ export default function Home() {
         />
       )}
 
-      <main className="safe-page-x mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-5 sm:px-6 lg:py-8">
-        <div className="mb-3 flex items-center justify-between gap-4">
+      <main className="safe-page-x mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-3 sm:px-6 lg:py-4">
+        <div className="mb-2 flex items-center justify-between gap-4">
           <p className="font-mono text-[11px] uppercase tracking-[0.3em] home-muted">
             PERSONAL FUND OS / {authStatus?.version ? `v${authStatus.version}` : "v..."}
           </p>
@@ -179,13 +179,14 @@ export default function Home() {
           </div>
         </div>
 
-        <section className="home-hero p-4 sm:p-6 lg:p-8">
+        <div className="my-auto w-full space-y-3">
+        <section className="home-hero p-4 sm:p-5 lg:p-6">
           <div className="relative z-10 grid gap-8 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:items-end">
             <div>
-              <div className="mb-5 flex items-center gap-3">
+              <div className="mb-3 flex items-center gap-3">
                 <svg
                   viewBox="0 0 64 64"
-                  className="h-10 w-10 shrink-0 sm:h-12 sm:w-12"
+                  className="h-9 w-9 shrink-0 sm:h-10 sm:w-10"
                   fill="none"
                   role="img"
                   aria-label="ZFundPilot logo"
@@ -207,20 +208,20 @@ export default function Home() {
                   {lang === "zh" ? "基金组合控制台" : "FUND PORTFOLIO CONTROL"}
                 </div>
               </div>
-              <h1 className="text-4xl font-bold leading-none tracking-tighter sm:text-6xl lg:text-7xl">
+              <h1 className="text-4xl font-bold leading-none tracking-tighter sm:text-5xl lg:text-6xl">
                 ZFUNDPILOT
               </h1>
-              <p className={`mt-4 max-w-xl text-sm tracking-wide home-hero-muted sm:text-base ${labelFont}`}>
+              <p className={`mt-2 max-w-xl text-sm tracking-wide home-hero-muted sm:text-base ${labelFont}`}>
                 {tr.tagline}
               </p>
-              <p className="mt-4 font-mono text-xs tracking-wider home-hero-muted">
+              <p className="mt-2 font-mono text-xs tracking-wider home-hero-muted">
                 <span ref={clockRef}>{formatDateTime(now, lang)}</span>
                 <span aria-hidden="true"> · </span>
                 <span>{greeting(tr.greetings)}</span>
               </p>
             </div>
 
-            <div className="home-hero-line border-t pt-5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-1">
+            <div className="home-hero-line border-t pt-4 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-1">
               {loading ? (
                 <div role="status" aria-busy="true" aria-live="polite">
                   <span className="sr-only">{tr.loading}</span>
@@ -260,13 +261,13 @@ export default function Home() {
                     <p className={`text-sm tracking-wider home-hero-muted ${labelFont}`}>{dailyPnlLabel}</p>
                     <span className="font-mono text-[11px] uppercase tracking-[0.18em] home-hero-muted">P&amp;L / LIVE</span>
                   </div>
-                  <output className={`mt-2 block font-mono text-4xl font-bold tabular-nums sm:text-5xl ${pnlColorHero(summary.daily_pnl)}`}>
+                  <output className={`mt-1 block font-mono text-3xl font-bold tabular-nums sm:text-4xl ${pnlColorHero(summary.daily_pnl)}`}>
                     {dailyPnl}
                   </output>
-                  <p className={`mt-2 font-mono text-sm tabular-nums ${pnlColorHero(summary.daily_return)}`}>
+                  <p className={`mt-1 font-mono text-sm tabular-nums ${pnlColorHero(summary.daily_return)}`}>
                     {dailyReturn}
                   </p>
-                  <div className="mt-6 grid grid-cols-3 gap-px border-t home-hero-line pt-4">
+                  <div className="mt-4 grid grid-cols-3 gap-px border-t home-hero-line pt-3">
                     <div>
                       <p className="font-mono text-[11px] uppercase tracking-wider home-hero-muted">{tr.currentValue}</p>
                       <p className="mt-1 font-mono text-sm font-semibold tabular-nums home-hero-strong sm:text-base">{totalValue}</p>
@@ -286,7 +287,7 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="relative z-10 mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t home-hero-line pt-4 font-mono text-[11px] tracking-wider home-hero-muted sm:text-xs">
+          <div className="relative z-10 mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t home-hero-line pt-3 font-mono text-[11px] tracking-wider home-hero-muted sm:text-xs">
             <span>
               {tr.market}:{" "}
               <span className={mkt ? "text-gain" : "home-hero-strong"}>{mkt ? tr.marketOpen : tr.marketClosed}</span>
@@ -298,12 +299,12 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.72fr)]">
-          <div className="home-panel home-border border p-4 sm:p-5">
-            <div className="mb-4 flex items-end justify-between gap-4 border-b home-border pb-3">
+        <section className="grid gap-3 lg:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.72fr)]">
+          <div className="home-panel home-border border p-3 sm:p-4">
+            <div className="mb-3 flex items-end justify-between gap-4 border-b home-border pb-2">
               <div>
                 <p className="font-mono text-[11px] uppercase tracking-[0.24em] home-muted">LAUNCH</p>
-                <h2 className="mt-1 text-lg font-bold tracking-tight">{tr.navigation}</h2>
+                <h2 className="mt-1 text-base font-bold tracking-tight">{tr.navigation}</h2>
               </div>
               <span className="font-mono text-[11px] uppercase tracking-wider home-muted">06 MODULES</span>
             </div>
@@ -319,15 +320,15 @@ export default function Home() {
                     type="button"
                     onClick={() => navigate(routes[i])}
                     aria-label={`${label}：${desc}`}
-                    className={`home-tile group relative min-h-32 p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--home-accent))] focus-visible:ring-offset-2 focus-visible:ring-offset-[hsl(var(--home-bg))] ${isWide ? "col-span-2" : ""}`}
+                    className={`home-tile group relative min-h-24 p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--home-accent))] focus-visible:ring-offset-2 focus-visible:ring-offset-[hsl(var(--home-bg))] ${isWide ? "col-span-2" : ""}`}
                   >
                     <div className="flex items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-[0.18em] home-muted">
                       <span>{tags[i]}</span>
                       <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>
                     </div>
-                    <div className="mt-6">
-                      <p className="home-tile-code font-mono text-2xl font-bold tracking-tight">{codes[i]}</p>
-                      <p className={`mt-2 text-sm font-semibold ${labelFont}`}>{label}</p>
+                    <div className="mt-3">
+                      <p className="home-tile-code font-mono text-xl font-bold tracking-tight">{codes[i]}</p>
+                      <p className={`mt-1 text-sm font-semibold ${labelFont}`}>{label}</p>
                       <p className={`mt-1 text-xs home-muted ${descFont}`}>{desc}</p>
                     </div>
                   </button>
@@ -336,37 +337,38 @@ export default function Home() {
             </div>
           </div>
 
-          <aside className="home-panel home-border border p-4 sm:p-5">
-            <div className="flex items-center justify-between border-b home-border pb-3">
-              <h2 className="text-lg font-bold tracking-tight">{tr.dataHealth}</h2>
+          <aside className="home-panel home-border border p-3 sm:p-4">
+            <div className="flex items-center justify-between border-b home-border pb-2">
+              <h2 className="text-base font-bold tracking-tight">{tr.dataHealth}</h2>
               <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider home-muted">
                 <span className={cn("h-1.5 w-1.5 rounded-full", staleFunds > 0 ? "bg-warning" : "bg-success")} />
                 {staleFunds > 0 ? "ATTENTION" : "ONLINE"}
               </span>
             </div>
             <dl className="divide-y divide-[hsl(var(--home-border))]">
-              <div className="flex items-center justify-between gap-4 py-3 text-sm">
+              <div className="flex items-center justify-between gap-4 py-2 text-sm">
                 <dt className="home-muted">{tr.formalNav}</dt>
                 <dd className={summary?.as_of_date ? "font-medium text-gain" : "font-medium text-warning"}>{summary?.as_of_date ? tr.navReady : tr.navPending}</dd>
               </div>
-              <div className="flex items-center justify-between gap-4 py-3 text-sm">
+              <div className="flex items-center justify-between gap-4 py-2 text-sm">
                 <dt className="home-muted">{t.overview.staleFunds}</dt>
                 <dd className={staleFunds > 0 ? "font-medium text-warning" : "font-medium text-gain"}>{staleFunds} {t.common.units}</dd>
               </div>
-              <div className="flex items-center justify-between gap-4 py-3 text-sm">
+              <div className="flex items-center justify-between gap-4 py-2 text-sm">
                 <dt className="home-muted">{t.overview.pendingT1}</dt>
                 <dd className={pendingT1 > 0 ? "font-medium text-warning" : "font-medium text-gain"}>{pendingT1} {t.overview.txUnits}</dd>
               </div>
             </dl>
-            <p className="mt-3 border-t home-border pt-3 text-[11px] leading-relaxed home-muted">
+            <p className="mt-2 border-t home-border pt-2 text-[11px] leading-relaxed home-muted">
               {tr.disclaimer}
             </p>
           </aside>
         </section>
+        </div>
       </main>
 
       <footer className="home-border border-t">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-4 font-mono text-[11px] uppercase tracking-wider home-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-2 font-mono text-[11px] uppercase tracking-wider home-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <span>ZFUNDPILOT ®</span>
           <a
             href={GITHUB_URL}

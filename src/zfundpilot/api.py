@@ -19,6 +19,7 @@ import math
 import os
 import re
 import sqlite3
+import sys
 import threading
 import time
 import urllib.parse
@@ -124,20 +125,23 @@ async def _lifespan(app: FastAPI):
                 logger.info("修复了 %d 笔 T+1 交易的净值回填", len(fixed))
             # 仅成功完成（含无需修复的空结果）时标记，避免错误数据永久得不到修复
             db.upsert_preference("t1_nav_fix_done", "1")
-    try:
-        scheduler.init_scheduler()
-    except ValueError:
-        # cron 表达式非法（preferences 或环境变量）：降级默认 cron 重试，不阻塞启动
-        logger.exception("调度器 cron 解析失败，回退默认 cron: %s", config.NAV_CRON)
+    if os.environ.get("ZFUNDPILOT_DISABLE_SCHEDULER") == "1":
+        logger.info("ZFUNDPILOT_DISABLE_SCHEDULER=1，跳过调度器初始化")
+    else:
         try:
-            # 清理可能半初始化的调度器引用（未 start 时 shutdown 会抛错），确保可重建
-            scheduler.reset_scheduler()
-            scheduler.set_cron(config.NAV_CRON)
             scheduler.init_scheduler()
+        except ValueError:
+            # cron 表达式非法（preferences 或环境变量）：降级默认 cron 重试，不阻塞启动
+            logger.exception("调度器 cron 解析失败，回退默认 cron: %s", config.NAV_CRON)
+            try:
+                # 清理可能半初始化的调度器引用（未 start 时 shutdown 会抛错），确保可重建
+                scheduler.reset_scheduler()
+                scheduler.set_cron(config.NAV_CRON)
+                scheduler.init_scheduler()
+            except Exception:
+                logger.exception("调度器降级启动仍失败，定时任务暂不可用")
         except Exception:
-            logger.exception("调度器降级启动仍失败，定时任务暂不可用")
-    except Exception:
-        logger.exception("调度器初始化失败，定时任务暂不可用")
+            logger.exception("调度器初始化失败，定时任务暂不可用")
     # 启动时把遗留 queued/running 刷新任务标记 interrupted，避免永久 running。
     interrupted = refresh_service.mark_interrupted_on_startup()
     if interrupted:
@@ -595,14 +599,61 @@ class ChangeUsernameRequest(BaseModel):
     new_username: str
 
 
+class SetupAuthRequest(BaseModel):
+    username: str = "admin"
+    password: str
+
+    @field_validator("username")
+    @classmethod
+    def validate_username(cls, v: str) -> str:
+        v = v.strip()
+        if len(v) < 2:
+            raise ValueError("用户名至少 2 位")
+        return v
+
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, v: str) -> str:
+        if len(v) < 6:
+            raise ValueError("密码至少 6 位")
+        if len(v.encode("utf-8")) > 72:
+            raise ValueError("密码过长（UTF-8 编码不能超过 72 字节）")
+        return v
+
+
+_AUTH_SETUP_LOCK = threading.Lock()
+
+
 @app.middleware("http")
 async def auth_middleware(request: Request, call_next):
-    """所有 /api/* 请求需要认证（/api/auth/login 和 /api/auth/status 除外）。未设置密码时跳过。"""
-    if not config.AUTH_ENABLED:
-        return await call_next(request)
-
+    """所有 /api/* 请求需要认证（/api/auth/login 和 /api/auth/status 除外）。未设置密码时跳过；桌面模式另需启动令牌。"""
     path = request.url.path
     if request.method == "OPTIONS":  # 预检交由 CORS 中间件处理（与 agent_auth 一致）
+        return await call_next(request)
+    # 桌面客户端启动令牌：即使未设密码也必须校验，阻断本机恶意网页/进程直接
+    # 调用 127.0.0.1 上的 API（localhost CSRF / DNS-rebinding）。
+    if config.DESKTOP_TOKEN and path.startswith("/api"):
+        # Agent 工具端点由 agent_auth_middleware 用独立 Agent token 校验，
+        # 放行后 MCP/外部 Agent 客户端可直接连接桌面实例，无需获取一次性
+        # 桌面启动令牌；无 token 的请求仍会被 Agent 鉴权拒绝。
+        is_agent_tool = (
+            path == "/api/agent/tools" or path.startswith("/api/agent/tools/")
+        )
+        supplied = request.headers.get("X-Desktop-Token", "")
+        if not is_agent_tool and not hmac.compare_digest(supplied, config.DESKTOP_TOKEN):
+            request_id = (getattr(request.state, "request_id", "")
+                          or api_errors.get_request_id())
+            return JSONResponse(
+                status_code=401,
+                content=api_errors.build_error_payload(
+                    request_id=request_id,
+                    status_code=401,
+                    detail="桌面客户端令牌缺失或无效",
+                    code="desktop_token_required",
+                ),
+                headers={"X-Request-ID": request_id},
+            )
+    if not config.AUTH_ENABLED:
         return await call_next(request)
     # Agent 工具端点使用独立 Agent token，由 require_agent_scope 依赖校验；
     # 不经过网页登录 token 中间件（仍默认拒绝：每个工具路由都挂 Agent 鉴权依赖）。
@@ -705,6 +756,28 @@ def auth_login(request: Request, body: LoginRequest) -> dict[str, Any]:
         logger.info("用户 %s 密码哈希自动升级为 bcrypt", body.username)
 
     return {"ok": True, "token": _create_token(), "message": "登录成功"}
+
+
+@app.post("/api/auth/setup")
+def auth_setup(request: Request, body: SetupAuthRequest) -> dict[str, Any]:
+    """首次设置访问密码（仅在尚未启用密码认证时可用）。
+
+    仅允许本机（回环）客户端调用：无密码的服务器/Docker 实例若允许远程调用，
+    任何能访问端口的人都能抢先设置密码，把合法用户永久锁在外面。容器/远程
+    部署请在首次启动时通过 ``ZFUNDPILOT_PASSWORD`` 初始化。
+    """
+    ip = _get_client_ip(request)
+    if not _is_loopback_host(ip):
+        raise HTTPException(
+            403,
+            "仅允许在本机设置初始密码；远程部署请使用 ZFUNDPILOT_PASSWORD 初始化",
+        )
+    with _AUTH_SETUP_LOCK:
+        if config.AUTH_ENABLED:
+            raise HTTPException(400, "密码认证已启用")
+        config.setup_auth(body.username, body.password)
+    db.log_audit("auth_setup", ip=ip, username=body.username)
+    return {"ok": True, "message": "密码已设置"}
 
 
 @app.post("/api/auth/change-password")
@@ -3716,6 +3789,9 @@ def _is_loopback_host(hostname: str) -> bool:
         addr = ipaddress.ip_address(hostname)
     except ValueError:
         return False
+    # 双栈监听下 IPv4 客户端可能呈现为 ::ffff:127.0.0.1
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        addr = addr.ipv4_mapped
     return addr.is_loopback
 
 
@@ -6259,11 +6335,26 @@ if __name__ == "__main__":
 # ---------------------------------------------------------------------------
 # 静态文件（生产模式：前端构建后由 FastAPI 统一服务）
 # ---------------------------------------------------------------------------
-# src/zfundpilot/api.py → 上溯三级 = 项目根 → frontend/dist
-_frontend_dist = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-    "frontend", "dist",
-)
+def _resolve_frontend_dist() -> str:
+    """定位前端构建产物目录。
+
+    优先级：``ZFUNDPILOT_FRONTEND_DIST`` 显式覆盖 > PyInstaller 冻结目录
+    （``sys._MEIPASS`` / 可执行文件旁）> 源码树 ``frontend/dist``。
+    """
+    override = os.environ.get("ZFUNDPILOT_FRONTEND_DIST", "")
+    if override:
+        return os.path.abspath(override)
+    if getattr(sys, "frozen", False):
+        base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(sys.executable)))
+        return os.path.join(base, "frontend", "dist")
+    # src/zfundpilot/api.py → 上溯三级 = 项目根 → frontend/dist
+    return os.path.join(
+        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+        "frontend", "dist",
+    )
+
+
+_frontend_dist = _resolve_frontend_dist()
 
 
 class _SpaMount(Mount):

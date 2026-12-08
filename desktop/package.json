@@ -1,0 +1,61 @@
+{
+  "name": "zfundpilot-desktop",
+  "version": "0.31.0",
+  "private": true,
+  "description": "ZFundPilot macOS desktop client",
+  "main": "main.cjs",
+  "author": "Euzohn",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist:app": "electron-builder --mac dir --arm64",
+    "dist:mac": "npm run dist:app && bash ../scripts/build-dmg-macos.sh"
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.zfundpilot.desktop",
+    "productName": "ZFundPilot",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "runtime.cjs",
+      "assets/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../dist/zfundpilot",
+        "to": "backend"
+      }
+    ],
+    "asar": true,
+    "mac": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.finance",
+      "icon": "assets/icon.png",
+      "hardenedRuntime": true,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "identity": "-",
+      "minimumSystemVersion": "13.0"
+    },
+    "dmg": {
+      "title": "ZFundPilot ${version}",
+      "iconSize": 96
+    }
+  }
+}

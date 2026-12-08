@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import secrets as _secrets
+import sys
 import tempfile
 import time
 from zoneinfo import ZoneInfo
@@ -31,7 +32,27 @@ _PROJECT_ROOT = os.path.dirname(_SRC_DIR)
 if not os.path.exists(os.path.join(_PROJECT_ROOT, "pyproject.toml")):
     _PROJECT_ROOT = os.getcwd()
 
-BASE_DIR = os.environ.get("ZFUNDPILOT_HOME") or _PROJECT_ROOT
+
+def _default_base_dir() -> str:
+    """默认数据根目录。
+
+    源码/开发模式保持项目根（既有行为）；PyInstaller 冻结后安装目录通常
+    只读（macOS .app、Windows Program Files），必须改用用户数据目录。
+    显式 ``ZFUNDPILOT_HOME`` 始终优先。
+    """
+    if not getattr(sys, "frozen", False):
+        return _PROJECT_ROOT
+    if sys.platform == "darwin":
+        return os.path.join(
+            os.path.expanduser("~"), "Library", "Application Support", "ZFundPilot"
+        )
+    if sys.platform == "win32":
+        appdata = os.environ.get("APPDATA") or os.path.expanduser("~")
+        return os.path.join(appdata, "ZFundPilot")
+    return os.path.join(os.path.expanduser("~"), ".zfundpilot")
+
+
+BASE_DIR = os.environ.get("ZFUNDPILOT_HOME") or _default_base_dir()
 DATA_DIR = os.path.join(BASE_DIR, "data")
 DB_PATH = os.path.join(DATA_DIR, "fund.db")
 
@@ -269,6 +290,16 @@ def update_password(new_password: str) -> None:
     _persist_auth()
 
 
+def setup_auth(username: str, password: str) -> None:
+    """首次设置用户名与密码（仅在尚未启用认证时调用）。"""
+    global AUTH_USERNAME, AUTH_PASSWORD_HASH, AUTH_SECRET, AUTH_ENABLED
+    AUTH_USERNAME = username
+    AUTH_PASSWORD_HASH = _hash_password(password)
+    AUTH_SECRET = _secrets.token_hex(32)
+    AUTH_ENABLED = True
+    _persist_auth()
+
+
 def migrate_password_hash(new_password: str) -> None:
     """只更新密码哈希为 bcrypt，不刷新 AUTH_SECRET（不踢掉其他设备）。
 
@@ -318,6 +349,11 @@ else:
 
 # 是否启用认证
 AUTH_ENABLED = bool(AUTH_PASSWORD_HASH)
+
+# 桌面客户端（Electron）启动 sidecar 时注入的一次性令牌。设置后所有 /api/*
+# 请求必须携带 X-Desktop-Token（OPTIONS 预检除外），用于阻断本机其他进程/
+# 恶意网页对 127.0.0.1 端口的 CSRF / DNS-rebinding 访问。服务器不设置该变量。
+DESKTOP_TOKEN = os.environ.get("ZFUNDPILOT_DESKTOP_TOKEN", "")
 
 # token 有效期（秒），默认 7 天
 AUTH_TOKEN_MAX_AGE = 7 * 24 * 3600

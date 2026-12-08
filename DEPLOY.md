@@ -107,6 +107,64 @@ uvicorn zfundpilot.api:app --port 8000
 
 > ⚠️ 如果通过 `--host 0.0.0.0` 对外暴露，**务必设置 `ZFUNDPILOT_PASSWORD`**，
 > 否则任何人都能查看你的持仓数据。
+>
+> 无密码时的「设置访问密码」仅允许**本机（回环）**调用；容器/远程部署请使用
+> `ZFUNDPILOT_PASSWORD` 在首次启动时初始化，避免端口被他人抢先设置密码。
+
+### 2.5 桌面客户端（macOS Apple Silicon）
+
+桌面端 = Electron 外壳 + PyInstaller 打包的 Python sidecar，数据与服务器版隔离。
+当前只发布 Apple Silicon（arm64）；需要 macOS 13 (Ventura) 或更高、Xcode Command
+Line Tools、Node 22、Python 3.11（与 Docker 运行时一致）。
+
+```bash
+pip install -r requirements.txt && pip install -e ".[desktop]"
+./scripts/build-sidecar-macos.sh          # 前端构建（缺依赖时自动 npm ci）+ PyInstaller
+cd desktop && npm ci && npm run dist:mac  # 打 .app + hdiutil 生成 DMG
+```
+
+> 国内网络本地构建若 Electron 下载慢，可临时设置
+> `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/`；GitHub Actions
+> 使用官方 npm/GitHub Releases 源，不需要镜像。
+
+产物：
+
+- `dist/zfundpilot/`：Python sidecar（约 178MB）
+- `desktop/release/mac-arm64/ZFundPilot.app`
+- `desktop/release/ZFundPilot-<version>-arm64.dmg`
+
+验证：
+
+```bash
+./scripts/smoke-sidecar.sh   # API + 内嵌前端 + V8/curl_cffi/akshare
+desktop/release/mac-arm64/ZFundPilot.app/Contents/Resources/backend/zfundpilot --smoke-test
+desktop/release/mac-arm64/ZFundPilot.app/Contents/MacOS/ZFundPilot --smoke
+```
+
+运行说明：
+
+- 数据目录 `~/Library/Application Support/ZFundPilot`；启动 App 前可设置
+  `ZFUNDPILOT_HOME` 覆盖
+- 首次启动建议在「设置 → 账户与安全」设置访问密码，之后可在「Agent 接入」启用写能力并签发令牌
+- 本地端口固定 `127.0.0.1:17653`（保证 localStorage 中的登录态/偏好不因端口变化丢失）；
+  被非 ZFundPilot 进程占用时回退随机端口
+- Electron 启动时生成一次性 `X-Desktop-Token` 注入 sidecar，所有 `/api/*` 请求由
+  `session.webRequest` 自动带头，阻断恶意网页对本机端口的 CSRF/DNS-rebinding；
+  `/api/agent/tools/*` 例外（由独立 Agent token 鉴权），MCP 客户端可设置
+  `ZFUNDPILOT_BASE_URL=http://127.0.0.1:17653` 连接桌面实例
+- 当前为 ad-hoc 签名、未公证。首次打开：
+  - macOS 15 (Sequoia) 及更新：双击 App → 提示时点「完成」→「系统设置 → 隐私与安全性」→
+    滚到「安全性」→ 点「仍要打开」→ 验证（该按钮在尝试打开后约 1 小时内出现）
+  - macOS 14 及更早：右键 App →「打开」→「仍要打开」
+  - 如需双击即用，后续接入 Apple Developer 公证即可（entitlements/CI 已预留）
+- 关窗最小化到托盘；21:00 定时任务仅在应用存活时执行，彻底退出后的错失任务由
+  scheduler 启动补执行兜底
+- 日志写入数据目录 `logs/`（`main.log`/`sidecar.log`），单文件 5MB 自动轮转并保留 2 份；
+  sidecar 仅在 10 分钟内连续崩溃 3 次时熔断退出
+- 与服务器版互迁：备份 ZIP 导出/恢复，不要共享同一个 SQLite 文件
+
+CI：`.github/workflows/desktop-macos.yml`（`workflow_dispatch` 手动或 `v*` tag 触发，
+`macos-15` arm64，产物上传 artifact；tag 触发时写入 draft release）。
 
 ---
 

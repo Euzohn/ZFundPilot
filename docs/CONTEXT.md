@@ -107,6 +107,12 @@ ZFundPilot/
 │   ├── api/                 # client.ts + types.ts
 │   ├── hooks/               # useCountUp（animejs 数字动画，formatter 用 ref 存储避免 effect 重跑）+ useTabParam（Tab 状态同步 ?tab= URL 参数）
 │   └── lib/                 # auth/channels/channelColors/colorTheme/format（按 lang 切换 ¥/$）/actionLabels/rangeLabels/useApi/backendLabels/taxonomyLabels/notificationLabels
+├── desktop/                 # Electron 桌面壳（macOS arm64）
+│   ├── main.cjs             # 单实例/固定端口/sidecar 监督/托盘/下载/外链/更新检查/日志
+│   ├── package.json         # Electron 45 + electron-builder 26；版本号随 Release 同步
+│   └── build/               # hardened runtime entitlements（allow-jit 等）
+├── packaging/               # PyInstaller sidecar（launcher.py + zfundpilot.spec）
+├── scripts/                 # build-sidecar-macos.sh / smoke-sidecar.sh / build-dmg-macos.sh
 ├── data/                    # SQLite 数据库 + auth.json + ai_config.json（gitignore）
 ├── Dockerfile               # 多阶段构建
 ├── docker-compose.yml       # 单服务 + data 卷
@@ -118,7 +124,8 @@ ZFundPilot/
 ├── DEPLOY.md                # 部署文档
 ├── .env.example             # 环境变量示例
 ├── .github/workflows/       # GitHub Actions CI/CD
-│   └── ci.yml               #   ruff → pytest (3.11/3.12 并行) → tsc → build
+│   ├── ci.yml               #   ruff → pytest (3.11/3.12 并行) → tsc → build
+│   └── desktop-macos.yml    #   macos-15 arm64 桌面壳/sidecar/DMG 构建与冒烟
 ├── tests/                   # Pytest 测试套件
 │   ├── conftest.py          #   共享 fixtures（make_plan/make_tx_row/PatchAutoInvest）
 │   └── test_*.py            #   数百个测试用例
@@ -197,9 +204,10 @@ ZFundPilot/
 - 认证: HMAC 签名 token 认证，`auth_middleware` 拦截 `/api/*`（`/api/auth/login` 和 `/api/auth/status` 除外）。登录速率限制（5 次失败/5 分钟 → 锁定 15 分钟），密码使用 bcrypt 哈希（兼容旧 SHA-256，登录后自动升级）
 - 审计日志: `audit_log` 表记录敏感操作（登录/改密/增删改交易/CSV 导入/AI 配置/定时任务/T+1 修复）。`GET /api/audit` 支持 `limit`(1–1000)/`offset` 分页与 `action`/`username`/`from`/`to` 精确筛选（`from`/`to` 接受纯日期或 ISO 时间串，纯日期按整天包含式处理，`from` 晚于 `to` 返回 422）；默认 `limit=100` 行为不变。设置页「操作日志」提供动作/用户/日期筛选，前端 detail 可展开查看格式化 JSON
 - Agent token 临期提示: 设置页令牌列表在 `expires_at` 未来 7 天内显示「即将过期」徽章（前端本地判断，不影响后端鉴权与过期语义）
-- 启动: `@app.lifespan` → `db.init_db()` + T+1 历史修复（一次性）+ `scheduler.init_scheduler()`；把遗留刷新任务标为 `interrupted`，并把过期提案标为 `expired`
+- 启动: `@app.lifespan` → `db.init_db()` + T+1 历史修复（一次性）+ `scheduler.init_scheduler()`；把遗留刷新任务标为 `interrupted`，并把过期提案标为 `expired`。`ZFUNDPILOT_DISABLE_SCHEDULER=1` 时跳过调度器（桌面/CI 冒烟用）
 - 关闭: lifespan 退出 → `scheduler.shutdown_scheduler()`
 - 静态文件: 生产模式挂载 `frontend/dist/` 到 `/`；`_SpaStaticFiles` 对未命中且接受 HTML 的导航请求回退 `index.html`（History 路由直接打开/刷新），`/api/*` 与缺失 JS/CSS 不进入回退
+- 桌面模式: `ZFUNDPILOT_DESKTOP_TOKEN` 存在时所有 `/api/*`（OPTIONS 除外）必须带 `X-Desktop-Token`，阻断 localhost CSRF/DNS-rebinding；`/api/agent/tools/*` 例外，改由独立 Agent token（`agent_auth_middleware` + scope）鉴权，便于 MCP 等客户端直连桌面实例。Electron 由 `session.webRequest` 自动注入。`ZFUNDPILOT_FRONTEND_DIST` 可覆盖静态目录；冻结模式默认 `sys._MEIPASS/frontend/dist`
 - i18n 序列化: `/api/risk` flags 和 `/api/rebalance` advice 输出 `code`+`params`，前端 `backendLabels.ts` 按 code 翻译
 - 自选列表: `POST/GET/DELETE /api/watchlist`，加入时自动获取基金 meta 并 upsert 到 `funds` 表；写操作下沉到 `watchlist_service`，网页与 Agent 共用幂等/revision/审计
 - Agent 接入: `/api/agent/tokens` 管理 token；`/api/agent/tools/*` 只读工具 + 受控写（自选、刷新任务、回测任务、账本提案、可信单笔直记），独立中间件鉴权 + scope + 限流
@@ -215,8 +223,9 @@ ZFundPilot/
 
 ### config.py — 全局配置
 
-- 路径: `ZFUNDPILOT_HOME` 环境变量 → 项目根 → `data/` 目录
+- 路径: `ZFUNDPILOT_HOME` 环境变量 → 源码模式项目根 / PyInstaller 冻结模式用户数据目录（macOS `~/Library/Application Support/ZFundPilot`，Windows `%APPDATA%\ZFundPilot`）→ `data/` 目录
 - 认证: `auth.json` 存储 `{username, password_hash, secret}`；`ZFUNDPILOT_USERNAME`/`ZFUNDPILOT_PASSWORD` 仅首次迁移；密码哈希为 bcrypt（兼容旧 SHA-256）；`ZFUNDPILOT_TRUSTED_PROXIES` 控制代理信任网段
+- 首次设置密码: `POST /api/auth/setup`（仅 `AUTH_ENABLED=false` 且请求来自回环地址时可调用；远程/容器请用 `ZFUNDPILOT_PASSWORD` 初始化）写 `auth.json` 并切换运行时认证；设置页无密码时仍显示「账户与安全」「Agent 接入」，设置后前端自动登录
 - AI: `ai_config.json` 存储 `{base_url, api_key, model, web_search, custom_prompt, vision_base_url, vision_api_key, vision_model}`，其中 `api_key` 和 `vision_api_key` 加密存储（见 `crypto.py`）
 - AI `base_url` 校验：仅允许 http/https；明文 http 仅允许回环地址（`localhost`/`127.0.0.0/8`/`::1`，用于本地 Ollama/vLLM），远程端点必须使用 https，避免 API Key 明文传输；始终拒绝 link-local（云元数据 `169.254.x.x`/`fe80::/10`）与 `.internal`/`.localhost` 域名
 - 定时: `ZFUNDPILOT_NAV_CRON` 环境变量（默认 `0 21 * * 1-5`）
@@ -543,21 +552,38 @@ cd frontend && npx tsc --noEmit   # 前端类型检查
 ### Release 流程
 
 1. 确认所有改动已提交并推送
-2. 更新版本号（共 5 处）:
+2. 更新版本号（共 6 处）:
    - `src/zfundpilot/__init__.py` → `__version__ = "x.y.z"`
    - `src/zfundpilot/api.py` → `FastAPI(version="x.y.z")`
    - `pyproject.toml` → `version = "x.y.z"`
    - `frontend/package.json` → `"version": "x.y.z"`（同步更新 `frontend/package-lock.json`）
+   - `desktop/package.json` → `"version": "x.y.z"`（桌面客户端版本，DMG 文件名依赖它）
    - `docs/CONTEXT.md` → 主标题版本 + 项目树注释 + api.py 描述 + 工作状态区
 3. 更新 `CHANGELOG.md`（`[Unreleased]` → `[x.y.z] - 日期`）
 4. 更新 `README.md` / `README_EN.md`（功能列表、项目结构等）
 5. 运行完整测试套件 + TypeScript 检查 + Vite build
 6. 提交版本 bump 并推送
 7. `git tag vx.y.z && git push origin vx.y.z`
-8. GitHub Release:
+8. GitHub Release（推送 tag 后 `Desktop macOS` workflow 会自动创建 draft 并上传 DMG；
+   命令需兼容「draft 已存在」的情况）:
    - 标题: `vx.y.z` 或带描述性标题（如 `v0.5.0 — 首页改版 + 定时更新`）
    - 正文: 从 CHANGELOG.md 复制对应版本段落
-   - 命令: `gh release create vx.y.z --title "vx.y.z — 简短描述" --notes "$(cat CHANGELOG.md 中对应段落)"`
+   - 命令:
+     ```bash
+     cat > /tmp/zfundpilot-release-notes.md <<'EOF'
+     ...CHANGELOG 中对应版本段落...
+     EOF
+     if gh release view vx.y.z >/dev/null 2>&1; then
+       gh release edit vx.y.z --draft=false --title "vx.y.z — 简短描述" \
+         --notes-file /tmp/zfundpilot-release-notes.md
+     else
+       gh release create vx.y.z --title "vx.y.z — 简短描述" \
+         --notes-file /tmp/zfundpilot-release-notes.md
+     fi
+     rm -f /tmp/zfundpilot-release-notes.md
+     ```
+   - 注：`workflow_dispatch` 带 `release_tag` 时会在服务端用 `--target` 创建同名 tag，
+     属显式手动操作；不要在未获允许时这样跑。
 9. 积累到一定阶段（多个功能/修复）再发布新 release，不必每次提交都发
 
 > **重要**：未经用户明确允许，不要主动创建 GitHub Release 或打 git tag，也不要主动更新版本号。版本号 bump、`git tag`、`gh release create` 均须等用户指示。
@@ -594,6 +620,13 @@ cd frontend && npx tsc --noEmit   # 前端类型检查
 ---
 
 ## 十二、当前工作状态
+
+### [Unreleased]
+
+- feat: macOS Apple Silicon 桌面客户端（Electron + PyInstaller sidecar）——`desktop/` 单实例/固定 17653/sidecar 监督/托盘/下载/外链/更新检查/日志；`packaging/` one-folder 收集 akshare/py_mini_racer/curl_cffi，`--smoke-test` 自检 API+内嵌前端+V8/curl_cffi；后端冻结数据目录兜底、`ZFUNDPILOT_FRONTEND_DIST`、桌面启动令牌、`ZFUNDPILOT_DISABLE_SCHEDULER`；ad-hoc 签名 + hardened runtime（app 与 sidecar 均带 allow-jit）；DMG 由 hdiutil 生成；CI `desktop-macos.yml`（macos-15/Python 3.11/打包冒烟/draft release）。本地 sidecar 178MB、DMG 207MB，`api/static/native` 与打包 App 冒烟全绿，新增后端 11 例
+- fix: 设置页无密码时仍显示账户与 Agent 页签，新增 `POST /api/auth/setup` 首设密码并自动登录（后端 5 例、前端 2 例）
+- style: 首页桌面端单屏自适应（压缩 hero/快捷入口/数据健康间距与字号，剩余空间上下均分；1440×900、1280×800 实测无滚动，移动端保留滚动）
+- fix: 桌面运行时加固（端口探测 1.5s 超时、sidecar 10 分钟崩溃滚动窗口、日志 5MB×2 轮转、macOS Template 托盘图标；Node 测试 6 例）
 
 ### [0.31.0] - 2026-12-06
 

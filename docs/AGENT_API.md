@@ -1371,6 +1371,7 @@ Claude Desktop 配置示例（`claude_desktop_config.json`）：
 这些注解**仅是给客户端的提示**（`ToolAnnotations` 的所有字段按 MCP 规范都是 hint），不构成访问控制：实际安全仍由服务端的 scope 门控与 Agent 写开关独立校验，客户端 UI 不应（也不能）仅凭注解放行或拦截调用。
 
 - `ZFUNDPILOT_BASE_URL` 默认 `http://127.0.0.1:8000`；ZFundPilot 跑在 NAS/Docker 时改成实际地址，远程访问请用 HTTPS。
+- 连接 macOS 桌面客户端时，`ZFUNDPILOT_BASE_URL=http://127.0.0.1:17653`；`/api/agent/tools/*` 不要求 Electron 注入的 `X-Desktop-Token`，但仍必须携带 Agent token（`Authorization: Bearer ...`）。桌面端口被占用时会回退随机端口，以托盘或日志中的实际端口为准。
 - `ZFUNDPILOT_TIMEOUT` 可选，默认 30 秒，范围 1–120。
 - token 只从环境变量读取，不写入配置仓库或提示词；泄漏后立即在设置页撤销。
 

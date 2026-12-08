@@ -13,7 +13,7 @@ import EmptyState from "@/components/EmptyState"
 import ConfirmDialog from "@/components/ConfirmDialog"
 import { useApi } from "@/lib/useApi"
 import { api } from "@/api/client"
-import { clearToken } from "@/lib/auth"
+import { clearToken, setToken } from "@/lib/auth"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -632,6 +632,7 @@ function AuditLogPanel() {
   const auditLabels: Record<string, string> = {
     login_success: t.settings.auditLabels.login_success,
     login_failed: t.settings.auditLabels.login_failed,
+    auth_setup: t.settings.auditLabels.auth_setup,
     change_password: t.settings.auditLabels.change_password,
     change_username: t.settings.auditLabels.change_username,
     add_transaction: t.settings.auditLabels.add_transaction,
@@ -1021,6 +1022,11 @@ export default function Settings() {
   const [newPwd, setNewPwd] = useState("")
   const [confirmPwd, setConfirmPwd] = useState("")
   const [pwdErrors, setPwdErrors] = useState<{ current?: string; newPwd?: string; confirm?: string }>({})
+  const [setupUsername, setSetupUsername] = useState("admin")
+  const [setupPwd, setSetupPwd] = useState("")
+  const [setupConfirmPwd, setSetupConfirmPwd] = useState("")
+  const [setupErrors, setSetupErrors] = useState<{ username?: string; pwd?: string; confirm?: string }>({})
+  const [settingUp, setSettingUp] = useState(false)
   const [usernameErrors, setUsernameErrors] = useState<{ username?: string; password?: string }>({})
   const [changingPwd, setChangingPwd] = useState(false)
   const [newUsername, setNewUsername] = useState("")
@@ -1158,6 +1164,38 @@ export default function Settings() {
   }
 
   // --- Password ---
+  const handleSetupAuth = async () => {
+    const errs: typeof setupErrors = {}
+    const username = setupUsername.trim()
+    if (username.length < 2) errs.username = t.settings.usernameTooShort
+    if (setupPwd.length < 6) errs.pwd = t.settings.passwordTooShort
+    if (setupPwd !== setupConfirmPwd) errs.confirm = t.settings.passwordMismatch
+    if (Object.keys(errs).length) {
+      setSetupErrors(errs)
+      return
+    }
+    setSetupErrors({})
+    setSettingUp(true)
+    try {
+      await api.setupAuth(username, setupPwd)
+    } catch (e) {
+      toast.error(`${t.settings.setupPasswordFailed}: ${e}`)
+      setSettingUp(false)
+      return
+    }
+    // 密码已写入；自动登录失败（限流/网络抖动）不应误报“设置失败”，
+    // 刷新后回到登录页让用户用新密码登录即可。
+    try {
+      const res = await api.login(username, setupPwd)
+      if (res.token) setToken(res.token)
+    } catch {
+      // 忽略：设置本身已成功
+    }
+    toast.success(t.settings.setupPasswordDone)
+    setTimeout(() => window.location.reload(), 800)
+    setSettingUp(false)
+  }
+
   const handleChangePassword = async () => {
     const errs: typeof pwdErrors = {}
     if (!currentPwd) errs.current = t.settings.currentPasswordRequired
@@ -1394,7 +1432,7 @@ export default function Settings() {
 
   const authRequired = authStatus?.required
   const [tab, setTab] = useTabParam("tab", "ai", ["account", "agent", "ai", "prefs"])
-  const activeTab = (tab === "account" || tab === "agent") && authRequired !== true ? "ai" : tab
+  const activeTab = tab
 
   return (
     <div className="space-y-6">
@@ -1404,18 +1442,14 @@ export default function Settings() {
           icon={<SettingsIcon className="h-5 w-5" />}
           subheader={
             <TabsList className="flex w-full justify-start gap-1 overflow-x-auto [&>button]:shrink-0 sm:inline-flex sm:w-auto">
-              {authRequired && (
-                <>
-                  <TabsTrigger value="account" className="gap-1.5">
-                    <ShieldCheck className="h-4 w-4" />
-                    <span className="hidden sm:inline">{t.settings.accountSecurity}</span><span className="sm:hidden">{t.settings.account}</span>
-                  </TabsTrigger>
-                  <TabsTrigger value="agent" className="gap-1.5">
-                    <Cable className="h-4 w-4" />
-                    <span className="hidden sm:inline">{t.settings.agentAccess}</span><span className="sm:hidden">{t.settings.agent}</span>
-                  </TabsTrigger>
-                </>
-              )}
+              <TabsTrigger value="account" className="gap-1.5">
+                <ShieldCheck className="h-4 w-4" />
+                <span className="hidden sm:inline">{t.settings.accountSecurity}</span><span className="sm:hidden">{t.settings.account}</span>
+              </TabsTrigger>
+              <TabsTrigger value="agent" className="gap-1.5">
+                <Cable className="h-4 w-4" />
+                <span className="hidden sm:inline">{t.settings.agentAccess}</span><span className="sm:hidden">{t.settings.agent}</span>
+              </TabsTrigger>
               <TabsTrigger value="ai" className="gap-1.5">
                 <Bot className="h-4 w-4" />
                 <span className="hidden sm:inline">{t.settings.aiAdvisor}</span><span className="sm:hidden">{t.settings.ai}</span>
@@ -1429,8 +1463,94 @@ export default function Settings() {
         />
 
         {/* ── 账户与安全 ── */}
-        {authRequired && (
-          <TabsContent value="account">
+        <TabsContent value="account">
+          {!authRequired ? (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <ShieldCheck className="h-5 w-5 text-primary" />
+                  {t.settings.setupPasswordTitle}
+                </CardTitle>
+                <p className="text-sm text-muted-foreground">
+                  {t.settings.setupPasswordHint}
+                </p>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                    <Label htmlFor="setup-username" className="mb-1 block text-xs font-medium text-muted-foreground">
+                      {t.settings.setupUsername}
+                    </Label>
+                    <Input
+                      id="setup-username"
+                      value={setupUsername}
+                      onChange={(e) => {
+                        setSetupUsername(e.target.value)
+                        setSetupErrors((prev) => ({ ...prev, username: undefined }))
+                      }}
+                      className="h-8 text-xs"
+                      placeholder={t.settings.setupUsernamePlaceholder}
+                      autoComplete="username"
+                      aria-invalid={!!setupErrors.username}
+                      aria-describedby={setupErrors.username ? "setup-username-error" : undefined}
+                    />
+                    <FieldError id="setup-username-error" error={setupErrors.username} />
+                  </div>
+                  <div>
+                    <Label htmlFor="setup-password" className="mb-1 block text-xs font-medium text-muted-foreground">
+                      {t.settings.setupPassword}
+                    </Label>
+                    <Input
+                      id="setup-password"
+                      type="password"
+                      value={setupPwd}
+                      onChange={(e) => {
+                        setSetupPwd(e.target.value)
+                        setSetupErrors((prev) => ({ ...prev, pwd: undefined }))
+                      }}
+                      className="h-8 text-xs"
+                      placeholder={t.settings.passwordMinHint}
+                      autoComplete="new-password"
+                      aria-invalid={!!setupErrors.pwd}
+                      aria-describedby={setupErrors.pwd ? "setup-password-error" : undefined}
+                    />
+                    <FieldError id="setup-password-error" error={setupErrors.pwd} />
+                  </div>
+                  <div>
+                    <Label htmlFor="setup-password-confirm" className="mb-1 block text-xs font-medium text-muted-foreground">
+                      {t.settings.setupConfirmPassword}
+                    </Label>
+                    <Input
+                      id="setup-password-confirm"
+                      type="password"
+                      value={setupConfirmPwd}
+                      onChange={(e) => {
+                        setSetupConfirmPwd(e.target.value)
+                        setSetupErrors((prev) => ({ ...prev, confirm: undefined }))
+                      }}
+                      className="h-8 text-xs"
+                      placeholder={t.settings.confirmPasswordPlaceholder}
+                      autoComplete="new-password"
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                          e.preventDefault()
+                          void handleSetupAuth()
+                        }
+                      }}
+                      aria-invalid={!!setupErrors.confirm}
+                      aria-describedby={setupErrors.confirm ? "setup-password-confirm-error" : undefined}
+                    />
+                    <FieldError id="setup-password-confirm-error" error={setupErrors.confirm} />
+                  </div>
+                </div>
+                <Button size="sm" onClick={handleSetupAuth} disabled={settingUp}>
+                  <KeyRound className="mr-1.5 h-3.5 w-3.5" />
+                  {settingUp ? t.settings.settingPassword : t.settings.setupPasswordAction}
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
+            <>
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2 text-base">
@@ -1535,19 +1655,18 @@ export default function Settings() {
 
             {/* ── 审计日志 ── */}
             <AuditLogPanel />
-          </TabsContent>
-        )}
+            </>
+          )}
+        </TabsContent>
 
         {/* ── Agent 接入 ── */}
-        {authRequired && (
-          <TabsContent value="agent">
-            {/* ── Agent 写能力开关 ── */}
-            <AgentWritePanel />
+        <TabsContent value="agent">
+          {/* ── Agent 写能力开关 ── */}
+          <AgentWritePanel />
 
-            {/* ── Agent 访问令牌 ── */}
-            <AgentTokenPanel created={createdAgentToken} onCreatedChange={setCreatedAgentToken} />
-          </TabsContent>
-        )}
+          {/* ── Agent 访问令牌 ── */}
+          <AgentTokenPanel created={createdAgentToken} onCreatedChange={setCreatedAgentToken} />
+        </TabsContent>
 
         {/* ── AI 投顾 ── */}
         <TabsContent value="ai">

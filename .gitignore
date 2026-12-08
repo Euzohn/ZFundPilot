@@ -47,3 +47,9 @@ frontend/*.tsbuildinfo
 frontend/vite.config.d.ts
 frontend/vite.config.js
 data/auth.json
+
+# 桌面客户端
+desktop/node_modules/
+desktop/release/
+!desktop/build/
+!desktop/build/**

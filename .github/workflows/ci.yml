@@ -75,3 +75,24 @@ jobs:
       - name: Frontend tests
         working-directory: frontend
         run: npm test
+
+  desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Syntax check
+        run: |
+          node --check desktop/main.cjs
+          node --check desktop/runtime.cjs
+
+      - name: Runtime tests
+        run: node --test desktop/test/*.test.cjs

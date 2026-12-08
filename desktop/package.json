@@ -25,6 +25,7 @@
     "files": [
       "main.cjs",
       "preload.cjs",
+      "runtime.cjs",
       "assets/**",
       "package.json"
     ],

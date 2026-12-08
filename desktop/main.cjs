@@ -7,10 +7,20 @@ const fs = require("node:fs")
 const net = require("node:net")
 const os = require("node:os")
 const path = require("node:path")
+const {
+  probeExisting,
+  recordCrash,
+  rotateLogIfNeeded,
+  shouldFuse,
+} = require("./runtime.cjs")
 
 const APP_NAME = "ZFundPilot"
 const PREFERRED_PORT = 17653
 const MAX_RESTARTS = 3
+const RESTART_WINDOW_MS = 10 * 60 * 1000
+const MAX_LOG_BYTES = 5 * 1024 * 1024
+const LOG_BACKUPS = 2
+const PROBE_TIMEOUT_MS = 1500
 const SMOKE = process.argv.includes("--smoke")
 
 let mainWindow = null
@@ -21,15 +31,27 @@ let desktopToken = ""
 let dataDir = ""
 let logsDir = ""
 let quitting = false
-let restartCount = 0
+let crashTimestamps = []
+const logSizes = new Map()
 
 function appendLog(file, message) {
   if (!logsDir) return
+  const target = path.join(logsDir, file)
+  const line = `[${new Date().toISOString()}] ${String(message).trimEnd()}\n`
   try {
-    fs.appendFileSync(
-      path.join(logsDir, file),
-      `[${new Date().toISOString()}] ${String(message).trimEnd()}\n`,
-    )
+    let size = logSizes.get(target)
+    if (size === undefined) {
+      try {
+        size = fs.statSync(target).size
+      } catch {
+        size = 0
+      }
+    }
+    if (size > 0 && size + Buffer.byteLength(line) > MAX_LOG_BYTES) {
+      size = rotateLogIfNeeded(target, MAX_LOG_BYTES, LOG_BACKUPS)
+    }
+    fs.appendFileSync(target, line)
+    logSizes.set(target, size + Buffer.byteLength(line))
   } catch {
     // 日志失败不应影响主流程
   }
@@ -68,24 +90,13 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-async function probeExisting(port) {
-  try {
-    const response = await fetch(`http://127.0.0.1:${port}/api/auth/status`, {
-      headers: { "X-Desktop-Token": desktopToken },
-    })
-    if (response.status === 401) {
-      const body = await response.json().catch(() => ({}))
-      if (body?.error?.code === "desktop_token_required") return "zfundpilot"
-    }
-    return "other"
-  } catch {
-    return "none"
-  }
-}
-
 async function choosePort() {
   if (await isPortFree(PREFERRED_PORT)) return PREFERRED_PORT
-  const occupiedBy = await probeExisting(PREFERRED_PORT)
+  const occupiedBy = await probeExisting(
+    PREFERRED_PORT,
+    desktopToken,
+    PROBE_TIMEOUT_MS,
+  )
   if (occupiedBy === "zfundpilot") {
     throw new Error(
       `端口 ${PREFERRED_PORT} 已被另一个 ZFundPilot 后端占用。请先退出残留进程再重试。`,
@@ -151,7 +162,8 @@ function startSidecar(port) {
     appendLog("main.log", `sidecar exited code=${code} signal=${signal}`)
     sidecar = null
     if (quitting) return
-    if (restartCount >= MAX_RESTARTS) {
+    const now = Date.now()
+    if (shouldFuse(crashTimestamps, now, RESTART_WINDOW_MS, MAX_RESTARTS)) {
       dialog.showErrorBox(
         "ZFundPilot 后端已停止",
         `后端连续异常退出，请查看日志：\n${logsDir}`,
@@ -159,8 +171,11 @@ function startSidecar(port) {
       app.quit()
       return
     }
-    restartCount += 1
-    appendLog("main.log", `restart sidecar (${restartCount}/${MAX_RESTARTS})`)
+    crashTimestamps = recordCrash(crashTimestamps, now, RESTART_WINDOW_MS)
+    appendLog(
+      "main.log",
+      `restart sidecar (${crashTimestamps.length}/${MAX_RESTARTS} within ${RESTART_WINDOW_MS / 60000}m)`,
+    )
     setTimeout(() => {
       if (quitting) return
       bootSidecar(sidecarPort).catch((error) => {
@@ -346,9 +361,19 @@ async function checkForUpdates() {
 }
 
 function createTray() {
-  const source = nativeImage.createFromPath(path.join(__dirname, "assets", "icon.png"))
-  const size = process.platform === "darwin" ? 18 : 20
-  tray = new Tray(source.resize({ width: size, height: size }))
+  const source = nativeImage.createFromPath(
+    path.join(__dirname, "assets", "trayTemplate.png"),
+  )
+  if (source.isEmpty()) {
+    appendLog("main.log", "tray template icon is missing")
+  }
+  if (process.platform === "darwin") {
+    source.setTemplateImage(true)
+  }
+  const image = process.platform === "darwin"
+    ? source
+    : source.resize({ width: 20, height: 20 })
+  tray = new Tray(image)
   tray.setToolTip(`${APP_NAME} ${app.getVersion()}`)
   tray.on("double-click", showWindow)
   tray.setContextMenu(
@@ -373,7 +398,7 @@ async function boot() {
   desktopToken = crypto.randomBytes(32).toString("hex")
   appendLog("main.log", `starting v${app.getVersion()} data=${dataDir}`)
   sidecarPort = SMOKE ? await pickRandomFreePort("smoke") : await choosePort()
-  restartCount = 0
+  crashTimestamps = []
   installSessionHandlers(sidecarPort)
   await bootSidecar(sidecarPort)
   createWindow(sidecarPort)

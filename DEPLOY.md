@@ -159,6 +159,8 @@ desktop/release/mac-arm64/ZFundPilot.app/Contents/MacOS/ZFundPilot --smoke
   - 如需双击即用，后续接入 Apple Developer 公证即可（entitlements/CI 已预留）
 - 关窗最小化到托盘；21:00 定时任务仅在应用存活时执行，彻底退出后的错失任务由
   scheduler 启动补执行兜底
+- 日志写入数据目录 `logs/`（`main.log`/`sidecar.log`），单文件 5MB 自动轮转并保留 2 份；
+  sidecar 仅在 10 分钟内连续崩溃 3 次时熔断退出
 - 与服务器版互迁：备份 ZIP 导出/恢复，不要共享同一个 SQLite 文件
 
 CI：`.github/workflows/desktop-macos.yml`（`workflow_dispatch` 手动或 `v*` tag 触发，

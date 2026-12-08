@@ -207,7 +207,7 @@ ZFundPilot/
 - 启动: `@app.lifespan` → `db.init_db()` + T+1 历史修复（一次性）+ `scheduler.init_scheduler()`；把遗留刷新任务标为 `interrupted`，并把过期提案标为 `expired`。`ZFUNDPILOT_DISABLE_SCHEDULER=1` 时跳过调度器（桌面/CI 冒烟用）
 - 关闭: lifespan 退出 → `scheduler.shutdown_scheduler()`
 - 静态文件: 生产模式挂载 `frontend/dist/` 到 `/`；`_SpaStaticFiles` 对未命中且接受 HTML 的导航请求回退 `index.html`（History 路由直接打开/刷新），`/api/*` 与缺失 JS/CSS 不进入回退
-- 桌面模式: `ZFUNDPILOT_DESKTOP_TOKEN` 存在时所有 `/api/*`（OPTIONS 除外）必须带 `X-Desktop-Token`，阻断 localhost CSRF/DNS-rebinding；Electron 由 `session.webRequest` 自动注入。`ZFUNDPILOT_FRONTEND_DIST` 可覆盖静态目录；冻结模式默认 `sys._MEIPASS/frontend/dist`
+- 桌面模式: `ZFUNDPILOT_DESKTOP_TOKEN` 存在时所有 `/api/*`（OPTIONS 除外）必须带 `X-Desktop-Token`，阻断 localhost CSRF/DNS-rebinding；`/api/agent/tools/*` 例外，改由独立 Agent token（`agent_auth_middleware` + scope）鉴权，便于 MCP 等客户端直连桌面实例。Electron 由 `session.webRequest` 自动注入。`ZFUNDPILOT_FRONTEND_DIST` 可覆盖静态目录；冻结模式默认 `sys._MEIPASS/frontend/dist`
 - i18n 序列化: `/api/risk` flags 和 `/api/rebalance` advice 输出 `code`+`params`，前端 `backendLabels.ts` 按 code 翻译
 - 自选列表: `POST/GET/DELETE /api/watchlist`，加入时自动获取基金 meta 并 upsert 到 `funds` 表；写操作下沉到 `watchlist_service`，网页与 Agent 共用幂等/revision/审计
 - Agent 接入: `/api/agent/tokens` 管理 token；`/api/agent/tools/*` 只读工具 + 受控写（自选、刷新任务、回测任务、账本提案、可信单笔直记），独立中间件鉴权 + scope + 限流

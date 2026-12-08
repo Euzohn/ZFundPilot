@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 构建 macOS arm64 sidecar（PyInstaller one-folder）。前端依赖需已安装。
+# 构建 macOS arm64 sidecar（PyInstaller one-folder）。前端依赖缺失时自动 npm ci。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

@@ -50,7 +50,7 @@
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "identity": "-",
-      "minimumSystemVersion": "12.0"
+      "minimumSystemVersion": "13.0"
     },
     "dmg": {
       "title": "ZFundPilot ${version}",

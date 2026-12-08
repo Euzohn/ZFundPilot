@@ -633,8 +633,14 @@ async def auth_middleware(request: Request, call_next):
     # 桌面客户端启动令牌：即使未设密码也必须校验，阻断本机恶意网页/进程直接
     # 调用 127.0.0.1 上的 API（localhost CSRF / DNS-rebinding）。
     if config.DESKTOP_TOKEN and path.startswith("/api"):
+        # Agent 工具端点由 agent_auth_middleware 用独立 Agent token 校验，
+        # 放行后 MCP/外部 Agent 客户端可直接连接桌面实例，无需获取一次性
+        # 桌面启动令牌；无 token 的请求仍会被 Agent 鉴权拒绝。
+        is_agent_tool = (
+            path == "/api/agent/tools" or path.startswith("/api/agent/tools/")
+        )
         supplied = request.headers.get("X-Desktop-Token", "")
-        if not hmac.compare_digest(supplied, config.DESKTOP_TOKEN):
+        if not is_agent_tool and not hmac.compare_digest(supplied, config.DESKTOP_TOKEN):
             request_id = (getattr(request.state, "request_id", "")
                           or api_errors.get_request_id())
             return JSONResponse(
@@ -754,12 +760,22 @@ def auth_login(request: Request, body: LoginRequest) -> dict[str, Any]:
 
 @app.post("/api/auth/setup")
 def auth_setup(request: Request, body: SetupAuthRequest) -> dict[str, Any]:
-    """首次设置访问密码（仅在尚未启用密码认证时可用）。"""
+    """首次设置访问密码（仅在尚未启用密码认证时可用）。
+
+    仅允许本机（回环）客户端调用：无密码的服务器/Docker 实例若允许远程调用，
+    任何能访问端口的人都能抢先设置密码，把合法用户永久锁在外面。容器/远程
+    部署请在首次启动时通过 ``ZFUNDPILOT_PASSWORD`` 初始化。
+    """
+    ip = _get_client_ip(request)
+    if not _is_loopback_host(ip):
+        raise HTTPException(
+            403,
+            "仅允许在本机设置初始密码；远程部署请使用 ZFUNDPILOT_PASSWORD 初始化",
+        )
     with _AUTH_SETUP_LOCK:
         if config.AUTH_ENABLED:
             raise HTTPException(400, "密码认证已启用")
         config.setup_auth(body.username, body.password)
-    ip = _get_client_ip(request)
     db.log_audit("auth_setup", ip=ip, username=body.username)
     return {"ok": True, "message": "密码已设置"}
 
@@ -3773,6 +3789,9 @@ def _is_loopback_host(hostname: str) -> bool:
         addr = ipaddress.ip_address(hostname)
     except ValueError:
         return False
+    # 双栈监听下 IPv4 客户端可能呈现为 ::ffff:127.0.0.1
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        addr = addr.ipv4_mapped
     return addr.is_loopback
 
 

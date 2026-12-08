@@ -36,6 +36,10 @@ function appendLog(file, message) {
 }
 
 function resolveDataDir() {
+  // 与后端 config.ZFUNDPILOT_HOME 语义保持一致：显式覆盖优先。
+  if (process.env.ZFUNDPILOT_HOME) {
+    return path.resolve(process.env.ZFUNDPILOT_HOME)
+  }
   if (process.platform === "darwin") {
     return path.join(app.getPath("home"), "Library", "Application Support", APP_NAME)
   }
@@ -307,6 +311,8 @@ async function checkForUpdates() {
           Accept: "application/vnd.github+json",
           "User-Agent": "ZFundPilot-Desktop",
         },
+        // 避免网络挂起时“检查更新”无限等待。
+        signal: AbortSignal.timeout(10000),
       },
     )
     if (!response.ok) throw new Error(`GitHub API ${response.status}`)
@@ -331,7 +337,11 @@ async function checkForUpdates() {
       })
     }
   } catch (error) {
-    dialog.showErrorBox("检查更新失败", String(error))
+    const message =
+      error?.name === "TimeoutError"
+        ? "请求 GitHub 超时，请检查网络后重试。"
+        : String(error)
+    dialog.showErrorBox("检查更新失败", message)
   }
 }
 

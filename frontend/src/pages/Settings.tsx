@@ -1178,15 +1178,22 @@ export default function Settings() {
     setSettingUp(true)
     try {
       await api.setupAuth(username, setupPwd)
-      const res = await api.login(username, setupPwd)
-      if (res.token) setToken(res.token)
-      toast.success(t.settings.setupPasswordDone)
-      setTimeout(() => window.location.reload(), 800)
     } catch (e) {
       toast.error(`${t.settings.setupPasswordFailed}: ${e}`)
-    } finally {
       setSettingUp(false)
+      return
     }
+    // 密码已写入；自动登录失败（限流/网络抖动）不应误报“设置失败”，
+    // 刷新后回到登录页让用户用新密码登录即可。
+    try {
+      const res = await api.login(username, setupPwd)
+      if (res.token) setToken(res.token)
+    } catch {
+      // 忽略：设置本身已成功
+    }
+    toast.success(t.settings.setupPasswordDone)
+    setTimeout(() => window.location.reload(), 800)
+    setSettingUp(false)
   }
 
   const handleChangePassword = async () => {

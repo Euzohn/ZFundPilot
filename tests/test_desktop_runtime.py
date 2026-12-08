@@ -12,7 +12,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from zfundpilot import api, config
+from zfundpilot import agent_tokens, api, config, db
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -106,6 +106,36 @@ class TestDesktopToken:
         client = TestClient(api.app)
         assert client.options("/api/auth/status").status_code != 401
         assert client.get("/").status_code != 401
+
+    def test_agent_tools_do_not_require_desktop_token(self, monkeypatch, tmp_path):
+        """持有合法 Agent token 时，桌面令牌不应拦截 Agent 工具请求。
+
+        MCP/外部 Agent 客户端按 ``Authorization: Bearer <agent token>`` 连接桌面
+        实例，无法也不应携带 Electron 注入的一次性 ``X-Desktop-Token``。
+        """
+        monkeypatch.setattr(config, "DESKTOP_TOKEN", "desk-secret")
+        monkeypatch.setattr(config, "AUTH_ENABLED", True)
+        monkeypatch.setattr(config, "AUTH_SECRET", "test-secret")
+        monkeypatch.setattr(config, "AUTH_USERNAME", "admin")
+        monkeypatch.setattr(config, "DB_PATH", str(tmp_path / "fund.db"))
+        monkeypatch.setattr(config, "AUTH_DATA_PATH", str(tmp_path / "auth.json"))
+        monkeypatch.setenv("ZFUNDPILOT_DISABLE_SCHEDULER", "1")
+        # 隔离跨用例的 Agent 鉴权失败计数，避免被其它用例推到 429。
+        monkeypatch.setattr(api, "_AGENT_AUTH_FAILS", {})
+        db.init_db()
+        plaintext, _ = agent_tokens.issue_token(
+            "mcp-client", [agent_tokens.SCOPE_PORTFOLIO_READ]
+        )
+        headers = {"Authorization": f"Bearer {plaintext}"}
+        with TestClient(api.app) as client:
+            # 不带 X-Desktop-Token，仅带合法 Agent token，应成功。
+            resp = client.get("/api/agent/tools/positions", headers=headers)
+        assert resp.status_code == 200, resp.text
+        # 无 Agent token 时仍被 Agent 鉴权拒绝，而不是桌面令牌（默认拒绝未削弱）。
+        with TestClient(api.app) as client:
+            denied = client.get("/api/agent/tools/positions")
+        assert denied.status_code == 401
+        assert denied.json()["error"]["code"] != "desktop_token_required"
 
 
 class TestSmokeMode:

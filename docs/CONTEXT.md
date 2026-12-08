@@ -564,10 +564,26 @@ cd frontend && npx tsc --noEmit   # 前端类型检查
 5. 运行完整测试套件 + TypeScript 检查 + Vite build
 6. 提交版本 bump 并推送
 7. `git tag vx.y.z && git push origin vx.y.z`
-8. GitHub Release:
+8. GitHub Release（推送 tag 后 `Desktop macOS` workflow 会自动创建 draft 并上传 DMG；
+   命令需兼容「draft 已存在」的情况）:
    - 标题: `vx.y.z` 或带描述性标题（如 `v0.5.0 — 首页改版 + 定时更新`）
    - 正文: 从 CHANGELOG.md 复制对应版本段落
-   - 命令: `gh release create vx.y.z --title "vx.y.z — 简短描述" --notes "$(cat CHANGELOG.md 中对应段落)"`
+   - 命令:
+     ```bash
+     cat > /tmp/zfundpilot-release-notes.md <<'EOF'
+     ...CHANGELOG 中对应版本段落...
+     EOF
+     if gh release view vx.y.z >/dev/null 2>&1; then
+       gh release edit vx.y.z --draft=false --title "vx.y.z — 简短描述" \
+         --notes-file /tmp/zfundpilot-release-notes.md
+     else
+       gh release create vx.y.z --title "vx.y.z — 简短描述" \
+         --notes-file /tmp/zfundpilot-release-notes.md
+     fi
+     rm -f /tmp/zfundpilot-release-notes.md
+     ```
+   - 注：`workflow_dispatch` 带 `release_tag` 时会在服务端用 `--target` 创建同名 tag，
+     属显式手动操作；不要在未获允许时这样跑。
 9. 积累到一定阶段（多个功能/修复）再发布新 release，不必每次提交都发
 
 > **重要**：未经用户明确允许，不要主动创建 GitHub Release 或打 git tag，也不要主动更新版本号。版本号 bump、`git tag`、`gh release create` 均须等用户指示。

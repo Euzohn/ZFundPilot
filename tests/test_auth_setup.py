@@ -7,8 +7,7 @@ from fastapi.testclient import TestClient
 from zfundpilot import api, config, db
 
 
-@pytest.fixture
-def client(monkeypatch, tmp_path):
+def _make_client(monkeypatch, tmp_path, host: str = "127.0.0.1"):
     auth_path = tmp_path / "auth.json"
     monkeypatch.setattr(config, "AUTH_DATA_PATH", str(auth_path))
     monkeypatch.setattr(config, "DB_PATH", str(tmp_path / "fund.db"))
@@ -18,7 +17,24 @@ def client(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "AUTH_SECRET", "")
     monkeypatch.setattr(config, "DESKTOP_TOKEN", "")
     db.init_db()
-    return TestClient(api.app), auth_path
+    return TestClient(api.app, client=(host, 50000)), auth_path
+
+
+@pytest.fixture
+def client(monkeypatch, tmp_path):
+    return _make_client(monkeypatch, tmp_path)
+
+
+def test_setup_rejects_non_loopback_client(monkeypatch, tmp_path):
+    """无密码实例不允许远程抢先设置密码，避免把合法用户锁在外面。"""
+    http, auth_path = _make_client(monkeypatch, tmp_path, host="203.0.113.9")
+    resp = http.post(
+        "/api/auth/setup",
+        json={"username": "alice", "password": "secret123"},
+    )
+    assert resp.status_code == 403
+    assert config.AUTH_ENABLED is False
+    assert not auth_path.exists()
 
 
 def test_setup_enables_login(client):

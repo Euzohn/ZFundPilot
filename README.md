@@ -112,17 +112,21 @@ cd frontend && npm install && npm run dev
 
 从 [Releases](https://github.com/Euzohn/ZFundPilot/releases) 下载
 `ZFundPilot-x.y.z-arm64.dmg`，打开后把 App 拖入 Applications 即可。当前包为
-**ad-hoc 签名、未公证**：首次打开若被 Gatekeeper 拦截，请右键 App →「打开」→
-「仍要打开」（仅首次）。
+**ad-hoc 签名、未公证**，首次打开可能被 Gatekeeper 拦截：
 
-- 要求 macOS 12+，仅 Apple Silicon（arm64）
+- macOS 15 (Sequoia) 及更新：双击 App → 提示时点「完成」→「系统设置 → 隐私与安全性」→
+  滚到「安全性」→ 点「仍要打开」→ 验证（仅首次；该按钮在尝试打开后约 1 小时内出现）
+- macOS 14 及更早：右键 App →「打开」→「仍要打开」
+
+- 要求 macOS 13 (Ventura) 或更高，仅 Apple Silicon（arm64）
 - 数据目录：`~/Library/Application Support/ZFundPilot`（安装/升级不会覆盖）
 - 首次启动可在「设置 → 账户与安全」设置访问密码；设置后即可在「Agent 接入」签发令牌
 - 关窗默认最小化到托盘；应用保持运行（含托盘）时才会执行 21:00 定时净值更新，
   彻底退出后下次启动会自动补执行错过的任务
 - 与 Docker/服务器版迁移数据：源端导出备份 ZIP → 桌面端「设置 → 备份恢复」
-- 源码构建：`pip install -e ".[desktop]"` → `./scripts/build-sidecar-macos.sh` →
-  `cd desktop && npm ci && npm run dist:mac`
+- 源码构建：`pip install -r requirements.txt && pip install -e ".[desktop]"` →
+  `./scripts/build-sidecar-macos.sh` → `cd desktop && npm ci && npm run dist:mac`
+  （脚本会在 `frontend/node_modules` 缺失时自动执行 `npm ci`）
 
 详细部署指南见 [DEPLOY.md](DEPLOY.md)。
 

@@ -113,11 +113,16 @@ cd frontend && npm install && npm run dev
 
 Download `ZFundPilot-x.y.z-arm64.dmg` from
 [Releases](https://github.com/Euzohn/ZFundPilot/releases), open it, and drag the app
-into Applications. The current build is **ad-hoc signed and not notarized**: if
-Gatekeeper blocks the first launch, right-click the app → Open → Open Anyway
-(first launch only).
+into Applications. The current build is **ad-hoc signed and not notarized**; if
+Gatekeeper blocks the first launch:
 
-- macOS 12+, Apple Silicon (arm64) only
+- macOS 15 (Sequoia) and later: double-click the app → click **Done** → open
+  **System Settings → Privacy & Security** → scroll to **Security** → click
+  **Open Anyway** → authenticate (first launch only; the button appears for about
+  an hour after the blocked attempt)
+- macOS 14 and earlier: right-click the app → **Open** → **Open Anyway**
+
+- macOS 13 (Ventura) or later, Apple Silicon (arm64) only
 - Data directory: `~/Library/Application Support/ZFundPilot` (preserved across
   installs and upgrades)
 - Set an access password under Settings → Account & Security on first launch; then
@@ -126,8 +131,9 @@ Gatekeeper blocks the first launch, right-click the app → Open → Open Anyway
   the app is alive (including in the tray). Missed runs are caught up on next launch
 - Migrate to/from Docker/server deployments with the backup ZIP (Settings → Backup &
   Restore)
-- Build from source: `pip install -e ".[desktop]"` → `./scripts/build-sidecar-macos.sh`
-  → `cd desktop && npm ci && npm run dist:mac`
+- Build from source: `pip install -r requirements.txt && pip install -e ".[desktop]"`
+  → `./scripts/build-sidecar-macos.sh` → `cd desktop && npm ci && npm run dist:mac`
+  (the script runs `npm ci` automatically if `frontend/node_modules` is missing)
 
 See [DEPLOY.md](DEPLOY.md) for detailed deployment guide.
 

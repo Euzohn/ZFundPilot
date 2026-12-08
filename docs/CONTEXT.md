@@ -225,7 +225,7 @@ ZFundPilot/
 
 - 路径: `ZFUNDPILOT_HOME` 环境变量 → 源码模式项目根 / PyInstaller 冻结模式用户数据目录（macOS `~/Library/Application Support/ZFundPilot`，Windows `%APPDATA%\ZFundPilot`）→ `data/` 目录
 - 认证: `auth.json` 存储 `{username, password_hash, secret}`；`ZFUNDPILOT_USERNAME`/`ZFUNDPILOT_PASSWORD` 仅首次迁移；密码哈希为 bcrypt（兼容旧 SHA-256）；`ZFUNDPILOT_TRUSTED_PROXIES` 控制代理信任网段
-- 首次设置密码: `POST /api/auth/setup`（仅 `AUTH_ENABLED=false` 可调用）写 `auth.json` 并切换运行时认证；设置页无密码时仍显示「账户与安全」「Agent 接入」，设置后前端自动登录
+- 首次设置密码: `POST /api/auth/setup`（仅 `AUTH_ENABLED=false` 且请求来自回环地址时可调用；远程/容器请用 `ZFUNDPILOT_PASSWORD` 初始化）写 `auth.json` 并切换运行时认证；设置页无密码时仍显示「账户与安全」「Agent 接入」，设置后前端自动登录
 - AI: `ai_config.json` 存储 `{base_url, api_key, model, web_search, custom_prompt, vision_base_url, vision_api_key, vision_model}`，其中 `api_key` 和 `vision_api_key` 加密存储（见 `crypto.py`）
 - AI `base_url` 校验：仅允许 http/https；明文 http 仅允许回环地址（`localhost`/`127.0.0.0/8`/`::1`，用于本地 Ollama/vLLM），远程端点必须使用 https，避免 API Key 明文传输；始终拒绝 link-local（云元数据 `169.254.x.x`/`fe80::/10`）与 `.internal`/`.localhost` 域名
 - 定时: `ZFUNDPILOT_NAV_CRON` 环境变量（默认 `0 21 * * 1-5`）

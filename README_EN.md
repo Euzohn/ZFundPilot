@@ -127,6 +127,8 @@ Gatekeeper blocks the first launch:
   installs and upgrades)
 - Set an access password under Settings → Account & Security on first launch; then
   issue Agent tokens under Agent Access
+- MCP/Agent clients can connect to `http://127.0.0.1:17653` with an Agent token;
+  `/api/agent/tools/*` does not require the desktop launch token
 - Closing the window minimizes to the tray; the 21:00 NAV scheduler only runs while
   the app is alive (including in the tray). Missed runs are caught up on next launch
 - Migrate to/from Docker/server deployments with the backup ZIP (Settings → Backup &

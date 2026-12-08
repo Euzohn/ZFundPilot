@@ -1368,6 +1368,7 @@ Every MCP tool carries `ToolAnnotations` (`readOnlyHint`/`destructiveHint`/`idem
 These annotations are **hints to the client only** (every `ToolAnnotations` field is a hint per the MCP spec); they are not access control. Actual security is enforced independently by server-side scope gating and the Agent write switch, and a client UI must not (and cannot) gate calls on the annotations alone.
 
 - `ZFUNDPILOT_BASE_URL` defaults to `http://127.0.0.1:8000`; use the real NAS/Docker address for remote instances and HTTPS for remote access.
+- For the macOS desktop client, set `ZFUNDPILOT_BASE_URL=http://127.0.0.1:17653`. `/api/agent/tools/*` does not require Electron's `X-Desktop-Token`, but still requires an Agent token (`Authorization: Bearer ...`). If the preferred port is busy, the desktop app falls back to a random port; use the actual port shown in the tray or logs.
 - `ZFUNDPILOT_TIMEOUT` is optional, default 30 seconds (range 1–120).
 - The token is read only from the environment; never commit it or paste it into prompts. Revoke it in Settings if leaked.
 

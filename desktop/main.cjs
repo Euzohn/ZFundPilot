@@ -163,6 +163,9 @@ function startSidecar(port) {
     sidecar = null
     if (quitting) return
     const now = Date.now()
+    // 先记录本次崩溃，再判断窗口内累计次数；否则第 3 次崩溃时列表只有 2 条，
+    // 会多重启一次，与“10 分钟内崩溃 3 次即熔断”的约定不符。
+    crashTimestamps = recordCrash(crashTimestamps, now, RESTART_WINDOW_MS)
     if (shouldFuse(crashTimestamps, now, RESTART_WINDOW_MS, MAX_RESTARTS)) {
       dialog.showErrorBox(
         "ZFundPilot 后端已停止",
@@ -171,7 +174,6 @@ function startSidecar(port) {
       app.quit()
       return
     }
-    crashTimestamps = recordCrash(crashTimestamps, now, RESTART_WINDOW_MS)
     appendLog(
       "main.log",
       `restart sidecar (${crashTimestamps.length}/${MAX_RESTARTS} within ${RESTART_WINDOW_MS / 60000}m)`,
@@ -374,11 +376,14 @@ function createTray() {
     ? source
     : source.resize({ width: 20, height: 20 })
   tray = new Tray(image)
-  tray.setToolTip(`${APP_NAME} ${app.getVersion()}`)
+  tray.setToolTip(
+    `${APP_NAME} ${app.getVersion()} · 127.0.0.1:${sidecarPort}`,
+  )
   tray.on("double-click", showWindow)
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: "打开 ZFundPilot", click: showWindow },
+      { label: `本地端口 127.0.0.1:${sidecarPort}`, enabled: false },
       { type: "separator" },
       { label: "打开数据目录", click: () => shell.openPath(dataDir) },
       { label: "打开日志目录", click: () => shell.openPath(logsDir) },

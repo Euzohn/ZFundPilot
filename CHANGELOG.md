@@ -12,7 +12,7 @@
 ### Fixed
 - 设置页在未设密码时不再隐藏「账户与安全」「Agent 接入」两个页签；新增 `POST /api/auth/setup` 首次设置访问密码（用户名 ≥2 位、密码 6–72 字节，已启用认证后不可重入），设置成功后前端自动登录并刷新。桌面端首次启动可直接在设置页设密码，再启用 Agent 写能力/签发令牌。新增后端 5 例、前端 2 例
 - 桌面端安全与稳定性复查修复：`/api/auth/setup` 仅允许回环客户端（远程/容器改用 `ZFUNDPILOT_PASSWORD` 初始化，避免无密码实例被抢先设密锁死）；桌面启动令牌对 `/api/agent/tools/*` 放行，改由独立 Agent token + scope 鉴权，MCP 等客户端可直连桌面实例；首次设密码后自动登录失败不再误报「设置失败」；「检查更新」增加 10s 超时与超时提示
-- 桌面运行时加固：端口占用探测增加 1.5s 超时；sidecar 崩溃熔断改为 10 分钟滚动窗口（稳定运行后自动清零）；`main.log`/`sidecar.log` 按 5MB 自动轮转并保留 2 份；托盘改用 macOS Template 单色图标，适配深/浅色菜单栏。新增桌面运行时 Node 测试 6 例
+- 桌面运行时加固：端口占用探测增加 1.5s 超时；sidecar 崩溃熔断改为 10 分钟滚动窗口（稳定运行后自动清零，第 3 次崩溃即停止重启）；`main.log`/`sidecar.log` 按 5MB 自动轮转并保留 2 份；托盘改用 macOS Template 单色图标，适配深/浅色菜单栏，并在菜单/提示中显示实际本地端口。新增桌面运行时 Node 测试 6 例
 
 ### Changed
 - 桌面端最低系统版本对齐 Electron 45（macOS 13 Ventura+），更新 macOS 15 Gatekeeper「隐私与安全性 → 仍要打开」指引；Electron 主进程尊重 `ZFUNDPILOT_HOME`；CI/构建脚本先装 `requirements.txt` 再装 desktop extra、前端缺依赖自动 `npm ci`；Release 流程兼容 tag 触发生成的 draft

@@ -6,8 +6,14 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
-from . import ak_compat, analysis, config, db, notification_service
-from .models import ACTION_DIVIDEND, ACTION_REINVEST
+from . import ak_compat, config, db, notification_service
+from .models import (
+    ACTION_BUY,
+    ACTION_DIVIDEND,
+    ACTION_REINVEST,
+    ACTION_SELL,
+    Transaction,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -170,15 +176,68 @@ def _date_close(d1: str, d2: str, tolerance: int = 3) -> bool:
         return False
 
 
+def _holding_effective_date(tx: Transaction) -> str:
+    """返回交易对分红资格生效的日期。
+
+    买入按交易日记录；15:00 后（is_t1）的买入要到下一日才按 T+1 净值确认，
+    因此分红资格也顺延一天。卖出/再投资直接使用交易日期。
+    """
+    if tx.action == ACTION_BUY and tx.is_t1 and tx.date:
+        try:
+            d = datetime.strptime(tx.date[:10], "%Y-%m-%d")
+            return (d + timedelta(days=1)).strftime("%Y-%m-%d")
+        except (ValueError, TypeError):
+            return tx.date
+    return tx.date
+
+
+def _shares_before(transactions: list[Transaction], before_date: str) -> float:
+    """回放流水，返回权益登记日开始时该渠道的持有份额。
+
+    权益登记日当天申购/再投资的份额不享有本次分红，当天赎回的份额通常
+    仍享有分红，因此这里只计入 ``effective_date < before_date`` 的交易。
+    这是基金分红公告的常见口径，也让“买入前一天/当天”的边界更保守。
+    """
+    try:
+        cutoff = datetime.strptime(before_date[:10], "%Y-%m-%d")
+    except (ValueError, TypeError):
+        return 0.0
+
+    dated: list[tuple[datetime, Transaction]] = []
+    for tx in transactions:
+        if not tx.date:
+            continue
+        tx.normalize()
+        effective = _holding_effective_date(tx)
+        try:
+            effective_dt = datetime.strptime(effective[:10], "%Y-%m-%d")
+        except (ValueError, TypeError):
+            continue
+        dated.append((effective_dt, tx))
+
+    shares = 0.0
+    for effective_dt, tx in sorted(dated, key=lambda item: item[0]):
+        if effective_dt >= cutoff:
+            break
+        if tx.action in (ACTION_BUY, ACTION_REINVEST):
+            if tx.shares and tx.shares > 0:
+                shares += tx.shares
+        elif tx.action == ACTION_SELL:
+            if tx.shares and tx.shares > 0:
+                shares = max(0.0, shares - tx.shares)
+    return shares
+
+
 def _cleanup_stale_alerts(
     fetched_ex_dates: set[tuple[str, str, str]],
     fetched_funds: set[str],
 ) -> int:
-    """校验 pending 分红提醒是否仍存在于源数据中，不存在则标记为 ignored。
+    """校验 pending 分红提醒是否仍有效，无效则标记为 ignored。
 
     提醒按 (基金, 除息日, 渠道) 逐条判定，两层清理：
-    1. fetched_funds 中的基金：源数据无此 (ex_date, channel) → ignored
-       （幽灵数据清理；旧库无渠道的提醒会在多渠道/渠道变化时按渠道重建）
+    1. fetched_funds 中的基金：源数据无此 (ex_date, channel)，或权益登记日
+       该渠道没有持仓 → ignored（幽灵数据/买入前分红清理；旧库无渠道的提醒
+       会在多渠道/渠道变化时按渠道重建）
     2. pending 超 _LOOKBACK_DAYS 天：自动 ignore（兜底，覆盖基金已清仓/
        抓取持续失败/缓存返回旧数据等场景）
 
@@ -215,7 +274,7 @@ def _cleanup_stale_alerts(
                     continue
             except (ValueError, TypeError):
                 pass
-        # --- 正常：fetched_funds 中无此 ex_date → ignored ---
+        # --- 正常：源数据无此 ex_date，或登记日无持仓 → ignored ---
         if not ex_date:
             continue
         if code not in fetched_funds:
@@ -229,7 +288,8 @@ def _cleanup_stale_alerts(
         )
         notification_service.sync_alert_status(alert["id"], "ignored")
         logger.info(
-            "[fetch_dividend] 自动清理幽灵分红提醒: %s %s %s (源数据已无此记录)",
+            "[fetch_dividend] 自动清理无效分红提醒: %s %s %s "
+            "(源数据无此记录或登记日无持仓)",
             code, ex_date, channel or "(无渠道)",
         )
         cleaned += 1
@@ -239,25 +299,24 @@ def _cleanup_stale_alerts(
 def check_dividends() -> list[DividendEvent]:
     """检查持仓基金的分红事件，返回未记录的分红列表。
 
-    1. 获取当前持仓（所有 is_open 的基金，按渠道拆分）
-    2. 串行抓取每只持仓基金的分红历史（必须串行，见 _MAX_WORKERS 注释）
-    3. 过滤最近 _LOOKBACK_DAYS 天的事件；同一基金多渠道各出一条（份额/金额按渠道）
-    4. 查已有 dividend/reinvest 交易做去重（同渠道同日期附近才算已记录）
-    5. 按基金 dividend_method 预选 action
+    1. 读取全部流水，按 (基金, 渠道) 回放历史持仓；最近 90 天有交易或
+       当前仍有份额的渠道入选（支持已清仓但区间内曾持有的基金）
+    2. 串行抓取候选基金的分红历史（必须串行，见 _MAX_WORKERS 注释）
+    3. 以权益登记日（缺失时用除息日）回放当时份额；仅当时持有的渠道出事件，
+       金额使用当时份额而非当前份额
+    4. 过滤最近 _LOOKBACK_DAYS 天的事件；同一基金多渠道各出一条
+    5. 查已有 dividend/reinvest 交易做去重（同渠道同日期附近才算已记录）
+    6. 按基金 dividend_method 预选 action
 
-    同时校验现有 pending 提醒是否仍存在于源数据中，不存在则自动标记为 ignored。
+    同时校验现有 pending 提醒是否仍存在于源数据中，以及登记日是否确有持仓；
+    任一条件不满足则自动标记为 ignored。
     清理数量存入 _last_cleanup_count 供调用方（scan 端点）读取。
     """
     global _last_cleanup_count
     _last_cleanup_count = 0
-    positions = analysis.calculate_positions()
-    # 同一基金可能多渠道持仓：按 (fund_code, channel) 逐条出事件，
-    # 否则多渠道时 held_shares 会被最后一条持仓覆盖、金额少算。
-    positions_by_code: dict[str, list] = {}
-    for p in positions:
-        if p.is_open:
-            positions_by_code.setdefault(p.fund_code, []).append(p)
-    if not positions_by_code:
+
+    all_txs = db.get_transactions()
+    if not all_txs:
         return []
 
     funds = {f.fund_code: f for f in db.get_funds()}
@@ -265,13 +324,32 @@ def check_dividends() -> list[DividendEvent]:
     all_events: list[DividendEvent] = []
     cutoff = (datetime.now(config.TIMEZONE) - timedelta(days=_LOOKBACK_DAYS)).strftime("%Y-%m-%d")
 
+    # 同一基金多渠道要分别回放。候选范围包含“当前仍持有”以及“最近 90 天
+    # 做过交易”的渠道，避免只在当前持仓上做判断导致买入前误报、卖出后漏报。
+    txs_by_channel: dict[tuple[str, str], list] = {}
+    for tx in all_txs:
+        if not tx.fund_code:
+            continue
+        txs_by_channel.setdefault((tx.fund_code, tx.channel or ""), []).append(tx)
+
+    holdings_by_code: dict[str, list[tuple[str, list]]] = {}
+    for (code, channel), channel_txs in txs_by_channel.items():
+        latest_date = max((tx.date for tx in channel_txs if tx.date), default="")
+        current_shares = _shares_before(channel_txs, "9999-12-31")
+        if current_shares <= 1e-6 and latest_date < cutoff:
+            continue
+        holdings_by_code.setdefault(code, []).append((channel, channel_txs))
+
+    if not holdings_by_code:
+        return []
+
     fetched_ex_dates: set[tuple[str, str, str]] = set()
     fetched_funds: set[str] = set()
 
     with ThreadPoolExecutor(max_workers=_MAX_WORKERS) as pool:
         future_map = {
             pool.submit(_fetch_fund_dividends, code): code
-            for code in positions_by_code
+            for code in holdings_by_code
         }
         for future in as_completed(future_map):
             code = future_map[future]
@@ -295,18 +373,18 @@ def check_dividends() -> list[DividendEvent]:
                 ev = _parse_dividend_row(row, code, fund_name)
                 if not ev or not ev.ex_date:
                     continue
-                for pos in positions_by_code[code]:
-                    fetched_ex_dates.add(
-                        (code, ev.ex_date, pos.channel or "")
-                    )
-                if ev.ex_date < cutoff:
-                    continue
-                for pos in positions_by_code[code]:
-                    channel = pos.channel or ""
+                eligibility_date = ev.record_date or ev.ex_date
+                for channel, channel_txs in holdings_by_code[code]:
+                    held_shares = _shares_before(channel_txs, eligibility_date)
+                    if held_shares <= 1e-6:
+                        continue
+                    fetched_ex_dates.add((code, ev.ex_date, channel))
+                    if ev.ex_date < cutoff:
+                        continue
                     all_events.append(replace(
                         ev,
-                        held_shares=pos.held_shares,
-                        estimated_amount=round(pos.held_shares * ev.per_share, 2),
+                        held_shares=held_shares,
+                        estimated_amount=round(held_shares * ev.per_share, 2),
                         dividend_method=method,
                         channel=channel,
                     ))
@@ -315,7 +393,7 @@ def check_dividends() -> list[DividendEvent]:
         cleaned = _cleanup_stale_alerts(fetched_ex_dates, fetched_funds)
         _last_cleanup_count = cleaned
         if cleaned:
-            logger.info("[fetch_dividend] 清理 %d 条幽灵分红提醒", cleaned)
+            logger.info("[fetch_dividend] 清理 %d 条无效分红提醒", cleaned)
     except Exception:
         logger.exception("[fetch_dividend] _cleanup_stale_alerts 异常")
         _last_cleanup_count = 0
@@ -323,12 +401,14 @@ def check_dividends() -> list[DividendEvent]:
     if not all_events:
         return []
 
-    # 批量过滤：只取相关基金的分红/再投资流水（避免全表扫描）
+    # 批量过滤：只取相关基金的分红/再投资流水（复用已读取的全量流水）
     relevant_codes = list({ev.fund_code for ev in all_events})
-    existing_txs = db.get_transactions(
-        fund_codes=relevant_codes,
-        actions=[ACTION_DIVIDEND, ACTION_REINVEST],
-    )
+    relevant_set = set(relevant_codes)
+    existing_txs = [
+        tx for tx in all_txs
+        if tx.fund_code in relevant_set
+        and tx.action in (ACTION_DIVIDEND, ACTION_REINVEST)
+    ]
     # 按 fund_code 分组，O(D×K) 替代 O(D×N)
     tx_by_code: dict[str, list] = {}
     for tx in existing_txs:

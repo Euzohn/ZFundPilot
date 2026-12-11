@@ -9,9 +9,10 @@ import pandas as pd
 
 from zfundpilot import fetch_dividend
 from zfundpilot.models import (
+    ACTION_BUY,
     ACTION_DIVIDEND,
+    ACTION_SELL,
     Fund,
-    Position,
     Transaction,
 )
 
@@ -28,17 +29,17 @@ def _div_df(rows):
     return pd.DataFrame(rows)
 
 
-def _make_position(code, shares=1000.0, channel=""):
-    """构造一个 open position。"""
-    return Position(
-        fund_code=code, fund_name=f"基金{code}", fund_type="混合型",
-        sector="权益", held_shares=shares, total_cost=1000,
-        channel=channel,
-    )
-
-
 def _make_fund(code, method="cash"):
     return Fund(fund_code=code, fund_name=f"基金{code}", dividend_method=method)
+
+
+def _buy_tx(code, date, shares=1000.0, channel="", is_t1=False):
+    """构造一笔已确认份额的买入流水。"""
+    return Transaction(
+        fund_code=code, action=ACTION_BUY, date=date,
+        amount=shares, shares=shares, nav=1.0, channel=channel,
+        is_t1=is_t1,
+    )
 
 
 class TestDateClose:
@@ -228,16 +229,8 @@ class TestFetchFundDividends:
 
 
 class TestCheckDividends:
-    def _setup_mocks(self, div_rows, held_codes, existing_txs=None, funds=None):
-        positions = [_make_position(c) for c in held_codes]
-        if funds is None:
-            funds = [_make_fund(c) for c in held_codes]
-        existing_txs = existing_txs or []
-        return positions, funds, existing_txs
-
     def test_no_holdings(self):
         with (
-            patch("zfundpilot.fetch_dividend.analysis.calculate_positions", return_value=[]),
             patch("zfundpilot.fetch_dividend.db.get_funds", return_value=[]),
             patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=[]),
         ):
@@ -250,14 +243,13 @@ class TestCheckDividends:
         ]
         df = _div_df(div_rows)
         fake = _fake_akshare(df)
-        positions = [_make_position("000001", shares=10000)]
         funds_list = [_make_fund("000001", "cash")]
+        existing_txs = [_buy_tx("000001", "2025-09-01", shares=10000)]
 
         with patch.dict(fetch_dividend._DIV_CACHE, {}, clear=True):
             with (
-                patch("zfundpilot.fetch_dividend.analysis.calculate_positions", return_value=positions),
                 patch("zfundpilot.fetch_dividend.db.get_funds", return_value=funds_list),
-                patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=[]),
+                patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=existing_txs),
                 patch("zfundpilot.fetch_dividend.db.get_dividend_alerts", return_value=[]),
                 patch.dict(sys.modules, {"akshare": fake}),
             ):
@@ -274,6 +266,189 @@ class TestCheckDividends:
         assert ev.dividend_method == "cash"
         assert not ev.already_recorded
 
+    def test_buy_after_dividends_creates_no_alerts_and_cleans_pending(self):
+        """买入前的基金历史分红不得生成提醒，已有 pending 应自动忽略。"""
+        from datetime import datetime, timedelta
+
+        today = datetime.now(fetch_dividend.config.TIMEZONE).date()
+        buy_date = today.isoformat()
+        ex_dates = [
+            (today - timedelta(days=days)).isoformat()
+            for days in (7, 36, 59)
+        ]
+        div_rows = [
+            {
+                "权益登记日": ex_date,
+                "除息日": ex_date,
+                "每10份分红": "每10份派现金1.0000元",
+                "分红发放日": ex_date,
+            }
+            for ex_date in ex_dates
+        ]
+        fake = _fake_akshare(_div_df(div_rows))
+        funds_list = [_make_fund("008163")]
+        existing_txs = [_buy_tx("008163", buy_date, shares=1000)]
+        pending = [
+            {"id": idx, "fund_code": "008163", "ex_date": ex_date, "channel": ""}
+            for idx, ex_date in enumerate(ex_dates, start=1)
+        ]
+
+        with patch.dict(fetch_dividend._DIV_CACHE, {}, clear=True):
+            with (
+                patch("zfundpilot.fetch_dividend.db.get_funds", return_value=funds_list),
+                patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=existing_txs),
+                patch("zfundpilot.fetch_dividend.db.get_dividend_alerts", return_value=pending),
+                patch("zfundpilot.fetch_dividend.db.update_dividend_alert") as mock_update,
+                patch("zfundpilot.fetch_dividend.notification_service.sync_alert_status"),
+                patch.dict(sys.modules, {"akshare": fake}),
+            ):
+                events = fetch_dividend.check_dividends()
+
+        assert events == []
+        assert mock_update.call_count == 3
+        assert all(
+            call.kwargs["status"] == "ignored"
+            for call in mock_update.call_args_list
+        )
+
+    def test_uses_historical_shares_not_current_shares(self):
+        """登记日前买入 1000 份、登记日后加仓 500 份，提醒金额只按 1000 份算。"""
+        from datetime import datetime, timedelta
+
+        today = datetime.now(fetch_dividend.config.TIMEZONE).date()
+        ex_date = (today - timedelta(days=10)).isoformat()
+        div_rows = [{
+            "权益登记日": ex_date, "除息日": ex_date,
+            "每10份分红": "每10份派现金1.0000元", "分红发放日": ex_date,
+        }]
+        fake = _fake_akshare(_div_df(div_rows))
+        existing_txs = [
+            _buy_tx("000001", (today - timedelta(days=30)).isoformat(), shares=1000),
+            _buy_tx("000001", (today - timedelta(days=5)).isoformat(), shares=500),
+        ]
+
+        with patch.dict(fetch_dividend._DIV_CACHE, {}, clear=True):
+            with (
+                patch("zfundpilot.fetch_dividend.db.get_funds", return_value=[_make_fund("000001")]),
+                patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=existing_txs),
+                patch("zfundpilot.fetch_dividend.db.get_dividend_alerts", return_value=[]),
+                patch.dict(sys.modules, {"akshare": fake}),
+            ):
+                events = fetch_dividend.check_dividends()
+
+        assert len(events) == 1
+        assert events[0].held_shares == 1000
+        assert events[0].estimated_amount == 100.0
+
+    def test_sold_after_record_date_still_uses_record_date_shares(self):
+        """登记日后卖出，仍按登记日份额提醒；不能因当前已清仓而漏报。"""
+        from datetime import datetime, timedelta
+
+        today = datetime.now(fetch_dividend.config.TIMEZONE).date()
+        ex_date = (today - timedelta(days=10)).isoformat()
+        div_rows = [{
+            "权益登记日": ex_date, "除息日": ex_date,
+            "每10份分红": "每10份派现金1.0000元", "分红发放日": ex_date,
+        }]
+        fake = _fake_akshare(_div_df(div_rows))
+        existing_txs = [
+            _buy_tx("000001", (today - timedelta(days=30)).isoformat(), shares=1000),
+            Transaction(
+                fund_code="000001", action=ACTION_SELL,
+                date=(today - timedelta(days=5)).isoformat(),
+                amount=1000.0, shares=1000.0, nav=1.0,
+            ),
+        ]
+
+        with patch.dict(fetch_dividend._DIV_CACHE, {}, clear=True):
+            with (
+                patch("zfundpilot.fetch_dividend.db.get_funds", return_value=[_make_fund("000001")]),
+                patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=existing_txs),
+                patch("zfundpilot.fetch_dividend.db.get_dividend_alerts", return_value=[]),
+                patch.dict(sys.modules, {"akshare": fake}),
+            ):
+                events = fetch_dividend.check_dividends()
+
+        assert len(events) == 1
+        assert events[0].held_shares == 1000
+
+    def test_same_day_sell_keeps_dividend_eligibility(self):
+        """权益登记日当天赎回的份额通常仍享有分红，回放时不应扣除。"""
+        from datetime import datetime, timedelta
+
+        today = datetime.now(fetch_dividend.config.TIMEZONE).date()
+        ex_date = (today - timedelta(days=10)).isoformat()
+        txs = [
+            _buy_tx("000001", (today - timedelta(days=30)).isoformat(), shares=1000),
+            Transaction(
+                fund_code="000001", action=ACTION_SELL, date=ex_date,
+                amount=1000.0, shares=1000.0, nav=1.0,
+            ),
+        ]
+
+        assert fetch_dividend._shares_before(txs, ex_date) == 1000
+
+    def test_same_day_and_t1_buy_not_eligible(self):
+        """登记日当天买入、或登记日前一天 15:00 后 T+1 买入，均不享本次分红。"""
+        from datetime import datetime, timedelta
+
+        today = datetime.now(fetch_dividend.config.TIMEZONE).date()
+        ex_date = (today - timedelta(days=10)).isoformat()
+        prev_date = (today - timedelta(days=11)).isoformat()
+        div_rows = [{
+            "权益登记日": ex_date, "除息日": ex_date,
+            "每10份分红": "每10份派现金1.0000元", "分红发放日": ex_date,
+        }]
+        fake = _fake_akshare(_div_df(div_rows))
+        existing_txs = [
+            _buy_tx("000001", ex_date, shares=1000),
+            _buy_tx("000002", prev_date, shares=1000, is_t1=True),
+        ]
+
+        with patch.dict(fetch_dividend._DIV_CACHE, {}, clear=True):
+            with (
+                patch("zfundpilot.fetch_dividend.db.get_funds", return_value=[
+                    _make_fund("000001"), _make_fund("000002"),
+                ]),
+                patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=existing_txs),
+                patch("zfundpilot.fetch_dividend.db.get_dividend_alerts", return_value=[]),
+                patch.dict(sys.modules, {"akshare": fake}),
+            ):
+                events = fetch_dividend.check_dividends()
+
+        assert events == []
+
+    def test_channel_eligibility_is_independent(self):
+        """登记日前仅支付宝持有，理财通登记日后才买入，只提醒支付宝。"""
+        from datetime import datetime, timedelta
+
+        today = datetime.now(fetch_dividend.config.TIMEZONE).date()
+        ex_date = (today - timedelta(days=10)).isoformat()
+        div_rows = [{
+            "权益登记日": ex_date, "除息日": ex_date,
+            "每10份分红": "每10份派现金1.0000元", "分红发放日": ex_date,
+        }]
+        fake = _fake_akshare(_div_df(div_rows))
+        existing_txs = [
+            _buy_tx("000001", (today - timedelta(days=30)).isoformat(),
+                    shares=1000, channel="支付宝"),
+            _buy_tx("000001", (today - timedelta(days=5)).isoformat(),
+                    shares=1000, channel="理财通"),
+        ]
+
+        with patch.dict(fetch_dividend._DIV_CACHE, {}, clear=True):
+            with (
+                patch("zfundpilot.fetch_dividend.db.get_funds", return_value=[_make_fund("000001")]),
+                patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=existing_txs),
+                patch("zfundpilot.fetch_dividend.db.get_dividend_alerts", return_value=[]),
+                patch.dict(sys.modules, {"akshare": fake}),
+            ):
+                events = fetch_dividend.check_dividends()
+
+        assert len(events) == 1
+        assert events[0].channel == "支付宝"
+        assert events[0].held_shares == 1000
+
     def test_ghost_healed_when_source_corrected_to_empty(self):
         """端到端：坏数据入缓存生成幽灵提醒 → 源修正为空表且缓存老化 →
         下次扫描幽灵自动 ignored（此前无上限回退使幽灵永久残留）。"""
@@ -283,16 +458,15 @@ class TestCheckDividends:
                      "每10份分红": "每10份派现金2.4310元", "分红发放日": ghost_ex}]
         pending = [{"id": 1, "fund_code": "000001", "ex_date": ghost_ex, "channel": ""}]
         fake = _fake_akshare(_div_df([]))  # 源现已修正为空表
-        positions = [_make_position("000001")]
         funds_list = [_make_fund("000001")]
+        existing_txs = [_buy_tx("000001", "2020-01-01")]
 
         with patch.dict(fetch_dividend._DIV_CACHE, {
             "000001": {"ts": 0.0, "data": bad_rows},  # 坏缓存已老化
         }, clear=True):
             with (
-                patch("zfundpilot.fetch_dividend.analysis.calculate_positions", return_value=positions),
                 patch("zfundpilot.fetch_dividend.db.get_funds", return_value=funds_list),
-                patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=[]),
+                patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=existing_txs),
                 patch("zfundpilot.fetch_dividend.db.get_dividend_alerts", return_value=pending),
                 patch("zfundpilot.fetch_dividend.db.update_dividend_alert") as mock_update,
                 patch("zfundpilot.fetch_dividend.notification_service.sync_alert_status"),
@@ -314,17 +488,18 @@ class TestCheckDividends:
         ]
         df = _div_df(div_rows)
         fake = _fake_akshare(df)
-        positions = [_make_position("000001")]
         funds_list = [_make_fund("000001")]
-        existing_txs = [Transaction(
-            id=1, fund_code="000001", action=ACTION_DIVIDEND,
-            date=ex_date, amount=10.0, shares=None, nav=None,
-            fee=0, channel="", note="",
-        )]
+        existing_txs = [
+            _buy_tx("000001", "2020-01-01"),
+            Transaction(
+                id=1, fund_code="000001", action=ACTION_DIVIDEND,
+                date=ex_date, amount=10.0, shares=None, nav=None,
+                fee=0, channel="", note="",
+            ),
+        ]
 
         with patch.dict(fetch_dividend._DIV_CACHE, {}, clear=True):
             with (
-                patch("zfundpilot.fetch_dividend.analysis.calculate_positions", return_value=positions),
                 patch("zfundpilot.fetch_dividend.db.get_funds", return_value=funds_list),
                 patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=existing_txs),
                 patch("zfundpilot.fetch_dividend.db.get_dividend_alerts", return_value=[]),
@@ -342,14 +517,13 @@ class TestCheckDividends:
         ]
         df = _div_df(div_rows)
         fake = _fake_akshare(df)
-        positions = [_make_position("000001")]
         funds_list = [_make_fund("000001")]
+        existing_txs = [_buy_tx("000001", "2019-01-01")]
 
         with patch.dict(fetch_dividend._DIV_CACHE, {}, clear=True):
             with (
-                patch("zfundpilot.fetch_dividend.analysis.calculate_positions", return_value=positions),
                 patch("zfundpilot.fetch_dividend.db.get_funds", return_value=funds_list),
-                patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=[]),
+                patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=existing_txs),
                 patch("zfundpilot.fetch_dividend.db.get_dividend_alerts", return_value=[]),
                 patch.dict(sys.modules, {"akshare": fake}),
             ):
@@ -365,14 +539,13 @@ class TestCheckDividends:
         ]
         df = _div_df(div_rows)
         fake = _fake_akshare(df)
-        positions = [_make_position("000001", shares=2000)]
         funds_list = [_make_fund("000001", "reinvest")]
+        existing_txs = [_buy_tx("000001", "2020-01-01", shares=2000)]
 
         with patch.dict(fetch_dividend._DIV_CACHE, {}, clear=True):
             with (
-                patch("zfundpilot.fetch_dividend.analysis.calculate_positions", return_value=positions),
                 patch("zfundpilot.fetch_dividend.db.get_funds", return_value=funds_list),
-                patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=[]),
+                patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=existing_txs),
                 patch("zfundpilot.fetch_dividend.db.get_dividend_alerts", return_value=[]),
                 patch.dict(sys.modules, {"akshare": fake}),
             ):
@@ -391,14 +564,13 @@ class TestCheckDividends:
         ]
         df = _div_df(div_rows)
         fake = _fake_akshare(df)
-        positions = [_make_position("000001")]
         funds_list = []  # Fund not in funds dict
+        existing_txs = [_buy_tx("000001", "2020-01-01")]
 
         with patch.dict(fetch_dividend._DIV_CACHE, {}, clear=True):
             with (
-                patch("zfundpilot.fetch_dividend.analysis.calculate_positions", return_value=positions),
                 patch("zfundpilot.fetch_dividend.db.get_funds", return_value=funds_list),
-                patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=[]),
+                patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=existing_txs),
                 patch("zfundpilot.fetch_dividend.db.get_dividend_alerts", return_value=[]),
                 patch.dict(sys.modules, {"akshare": fake}),
             ):
@@ -417,17 +589,16 @@ class TestCheckDividends:
         ]
         df = _div_df(div_rows)
         fake = _fake_akshare(df)
-        positions = [
-            _make_position("000001", shares=1000, channel="支付宝"),
-            _make_position("000001", shares=3000, channel="理财通"),
+        existing_txs = [
+            _buy_tx("000001", "2020-01-01", shares=1000, channel="支付宝"),
+            _buy_tx("000001", "2020-01-01", shares=3000, channel="理财通"),
         ]
         funds_list = [_make_fund("000001")]
 
         with patch.dict(fetch_dividend._DIV_CACHE, {}, clear=True):
             with (
-                patch("zfundpilot.fetch_dividend.analysis.calculate_positions", return_value=positions),
                 patch("zfundpilot.fetch_dividend.db.get_funds", return_value=funds_list),
-                patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=[]),
+                patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=existing_txs),
                 patch("zfundpilot.fetch_dividend.db.get_dividend_alerts", return_value=[]),
                 patch.dict(sys.modules, {"akshare": fake}),
             ):
@@ -450,20 +621,19 @@ class TestCheckDividends:
         ]
         df = _div_df(div_rows)
         fake = _fake_akshare(df)
-        positions = [
-            _make_position("000001", shares=1000, channel="支付宝"),
-            _make_position("000001", shares=3000, channel="理财通"),
-        ]
         funds_list = [_make_fund("000001")]
-        existing_txs = [Transaction(
-            id=1, fund_code="000001", action=ACTION_DIVIDEND,
-            date=ex_date, amount=10.0, shares=None, nav=None,
-            fee=0, channel="支付宝", note="",
-        )]
+        existing_txs = [
+            _buy_tx("000001", "2020-01-01", shares=1000, channel="支付宝"),
+            _buy_tx("000001", "2020-01-01", shares=3000, channel="理财通"),
+            Transaction(
+                id=1, fund_code="000001", action=ACTION_DIVIDEND,
+                date=ex_date, amount=10.0, shares=None, nav=None,
+                fee=0, channel="支付宝", note="",
+            ),
+        ]
 
         with patch.dict(fetch_dividend._DIV_CACHE, {}, clear=True):
             with (
-                patch("zfundpilot.fetch_dividend.analysis.calculate_positions", return_value=positions),
                 patch("zfundpilot.fetch_dividend.db.get_funds", return_value=funds_list),
                 patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=existing_txs),
                 patch("zfundpilot.fetch_dividend.db.get_dividend_alerts", return_value=[]),
@@ -486,8 +656,8 @@ class TestCheckDividends:
         import time as _time
 
         codes = [f"00000{i}" for i in range(1, 7)]
-        positions = [_make_position(c) for c in codes]
         funds_list = [_make_fund(c) for c in codes]
+        existing_txs = [_buy_tx(c, "2020-01-01") for c in codes]
 
         lock = threading.Lock()
         state = {"current": 0, "max": 0}
@@ -502,9 +672,8 @@ class TestCheckDividends:
             return []
 
         with (
-            patch("zfundpilot.fetch_dividend.analysis.calculate_positions", return_value=positions),
             patch("zfundpilot.fetch_dividend.db.get_funds", return_value=funds_list),
-            patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=[]),
+            patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=existing_txs),
             patch("zfundpilot.fetch_dividend.db.get_dividend_alerts", return_value=[]),
             patch("zfundpilot.fetch_dividend._fetch_fund_dividends", side_effect=slow_fetch),
         ):
@@ -1034,23 +1203,18 @@ class TestCheckDividendsGhostCleanup:
         复现 017641 场景：AkShare 对该基金返回空 DataFrame，
         check_dividends 不应跳过它的 ghost alert。
         """
-        from zfundpilot import analysis
-
-        pos = MagicMock(fund_code="017641", is_open=True, held_shares=100, channel="")
-        pos.fund_name = "摩根标普500指数"
-
         fund = MagicMock(fund_code="017641", fund_name="摩根标普500", dividend_method="cash")
+        existing_txs = [_buy_tx("017641", "2020-01-01", shares=100)]
 
         # _fetch_fund_dividends 返回空 → 模拟 AkShare 对 QDII 无分红数据
         with (
-            patch.object(analysis, "calculate_positions", return_value=[pos]),
             patch("zfundpilot.fetch_dividend.db.get_funds", return_value=[fund]),
             patch("zfundpilot.fetch_dividend._fetch_fund_dividends", return_value=[]),
             patch("zfundpilot.fetch_dividend.db.get_dividend_alerts", return_value=[
                 {"id": 1, "fund_code": "017641", "ex_date": "2026-06-26"},
             ]),
             patch("zfundpilot.fetch_dividend.db.update_dividend_alert") as mock_update,
-            patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=[]),
+            patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=existing_txs),
         ):
             fetch_dividend.check_dividends()
 
@@ -1063,13 +1227,10 @@ class TestCheckDividendsGhostCleanup:
         复现重启后首次扫描瞬时失败场景：若把 None 当空数据，pending 提醒
         会被误标 ignored 且永不重建（dividend_alert_exists 查所有状态）。
         """
-        from zfundpilot import analysis
-
-        pos = MagicMock(fund_code="000001", is_open=True, held_shares=1000, channel="")
         fund = MagicMock(fund_code="000001", fund_name="基金A", dividend_method="cash")
+        existing_txs = [_buy_tx("000001", "2020-01-01")]
 
         with (
-            patch.object(analysis, "calculate_positions", return_value=[pos]),
             patch("zfundpilot.fetch_dividend.db.get_funds", return_value=[fund]),
             patch("zfundpilot.fetch_dividend._fetch_fund_dividends",
                   return_value=None),
@@ -1077,7 +1238,7 @@ class TestCheckDividendsGhostCleanup:
                 {"id": 1, "fund_code": "000001", "ex_date": "2026-06-26"},
             ]),
             patch("zfundpilot.fetch_dividend.db.update_dividend_alert") as mock_update,
-            patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=[]),
+            patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=existing_txs),
         ):
             events = fetch_dividend.check_dividends()
 
@@ -1086,13 +1247,10 @@ class TestCheckDividendsGhostCleanup:
 
     def test_exception_fetch_preserves_alert(self):
         """fetch 异常的基金：不加入 fetched_funds → ghost 不被清理。"""
-        from zfundpilot import analysis
-
-        pos = MagicMock(fund_code="000001", is_open=True, held_shares=1000, channel="")
         fund = MagicMock(fund_code="000001", fund_name="基金A", dividend_method="cash")
+        existing_txs = [_buy_tx("000001", "2020-01-01")]
 
         with (
-            patch.object(analysis, "calculate_positions", return_value=[pos]),
             patch("zfundpilot.fetch_dividend.db.get_funds", return_value=[fund]),
             patch("zfundpilot.fetch_dividend._fetch_fund_dividends",
                   side_effect=Exception("network error")),
@@ -1100,7 +1258,7 @@ class TestCheckDividendsGhostCleanup:
                 {"id": 1, "fund_code": "000001", "ex_date": "2026-06-26"},
             ]),
             patch("zfundpilot.fetch_dividend.db.update_dividend_alert") as mock_update,
-            patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=[]),
+            patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=existing_txs),
         ):
             fetch_dividend.check_dividends()
 

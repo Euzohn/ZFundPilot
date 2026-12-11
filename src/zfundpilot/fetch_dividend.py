@@ -145,6 +145,30 @@ def _parse_per_share(raw) -> float | None:
         return None
 
 
+def _date_only(value) -> str:
+    """把 AkShare 日期单元格归一为 ``YYYY-MM-DD``；缺失/非法返回空串。
+
+    pandas 缺失值可能是 ``NaN``/``NaT``/``pd.NA``，``str()`` 后分别是
+    ``"nan"``/``"NaT"``/``"<NA>"``，直接截断会得到一个「看起来合法」的
+    日期串。若把它当作权益登记日回放份额，``strptime`` 会失败并返回 0，
+    导致该行有效分红被当作无持仓丢弃，还会误清已有 pending 提醒。因此
+    统一判定为缺失，由调用方回退到除息日。
+    """
+    if value is None:
+        return ""
+    try:
+        if value != value:  # NaN / NaT
+            return ""
+    except (TypeError, ValueError):
+        pass
+    text = str(value).strip()[:10].replace("/", "-")
+    try:
+        datetime.strptime(text, "%Y-%m-%d")
+    except (TypeError, ValueError):
+        return ""
+    return text
+
+
 def _parse_dividend_row(row: dict, fund_code: str, fund_name: str) -> DividendEvent | None:
     """解析单行分红数据为 DividendEvent。列名模糊匹配。"""
     col_record = _match_col(row.keys(), ["权益登记日", "登记日"])
@@ -153,16 +177,19 @@ def _parse_dividend_row(row: dict, fund_code: str, fund_name: str) -> DividendEv
     col_pay = _match_col(row.keys(), ["分红发放日", "发放日"])
     if not col_ex or not col_per:
         return None
+    ex_date = _date_only(row.get(col_ex))
+    if not ex_date:
+        return None
     per_share = _parse_per_share(row.get(col_per, 0))
     if not per_share:
         return None
     return DividendEvent(
         fund_code=fund_code,
         fund_name=fund_name,
-        record_date=str(row.get(col_record, "")).strip()[:10],
-        ex_date=str(row.get(col_ex, "")).strip()[:10],
+        record_date=_date_only(row.get(col_record)),
+        ex_date=ex_date,
         per_share=per_share,
-        pay_date=str(row.get(col_pay, "")).strip()[:10],
+        pay_date=_date_only(row.get(col_pay)),
     )
 
 
@@ -179,15 +206,21 @@ def _date_close(d1: str, d2: str, tolerance: int = 3) -> bool:
 def _holding_effective_date(tx: Transaction) -> str:
     """返回交易对分红资格生效的日期。
 
-    买入按交易日记录；15:00 后（is_t1）的买入要到下一日才按 T+1 净值确认，
-    因此分红资格也顺延一天。卖出/再投资直接使用交易日期。
+    买入按交易日记录；15:00 后（is_t1）的买入按下一交易日的净值确认，
+    份额在确认日才到账，因此分红资格顺延到确认日。卖出/再投资直接使用
+    交易日期。
+
+    这里只跳过周末（无交易日历依赖）；法定节假日顺延的极端情形可能多算
+    一天，但仅在「15:00 后买入 + 紧邻长假」时影响一次提醒。
     """
     if tx.action == ACTION_BUY and tx.is_t1 and tx.date:
         try:
-            d = datetime.strptime(tx.date[:10], "%Y-%m-%d")
-            return (d + timedelta(days=1)).strftime("%Y-%m-%d")
+            d = datetime.strptime(tx.date[:10], "%Y-%m-%d") + timedelta(days=1)
         except (ValueError, TypeError):
             return tx.date
+        while d.weekday() >= 5:  # 5=周六，6=周日
+            d += timedelta(days=1)
+        return d.strftime("%Y-%m-%d")
     return tx.date
 
 

@@ -58,6 +58,22 @@ class TestDateClose:
         assert not fetch_dividend._date_close("invalid", "2025-09-22")
 
 
+class TestHoldingEffectiveDate:
+    def test_t1_buy_skips_weekend(self):
+        """周五 15:00 后（T+1）买入按下一交易日周一确认，
+        不享周一登记日分红。"""
+        tx = _buy_tx("000001", "2026-12-11", is_t1=True)  # 周五
+        assert fetch_dividend._holding_effective_date(tx) == "2026-12-14"  # 周一
+
+    def test_t1_buy_normal_weekday(self):
+        tx = _buy_tx("000001", "2026-12-10", is_t1=True)  # 周四
+        assert fetch_dividend._holding_effective_date(tx) == "2026-12-11"
+
+    def test_non_t1_buy_uses_trade_date(self):
+        tx = _buy_tx("000001", "2026-12-11", is_t1=False)
+        assert fetch_dividend._holding_effective_date(tx) == "2026-12-11"
+
+
 class TestParseDividendRow:
     def test_real_akshare_format(self):
         """AkShare fund_open_fund_info_em(分红送配详情) 的真实返回格式。"""
@@ -73,6 +89,34 @@ class TestParseDividendRow:
         assert ev.ex_date == "2026-01-19"
         assert ev.per_share == 0.005  # 0.0500 / 10
         assert ev.pay_date == "2026-01-21"
+
+    def test_missing_record_date_falls_back_to_empty(self):
+        """权益登记日缺失（NaN）不应产生 "nan" 假日期，交由调用方回退除息日。"""
+        row = {
+            "权益登记日": float("nan"),
+            "除息日": "2026-01-19",
+            "每10份分红": "每10份派现金0.0500元",
+            "分红发放日": "2026-01-21",
+        }
+        ev = fetch_dividend._parse_dividend_row(row, "161606", "test")
+        assert ev is not None
+        assert ev.record_date == ""
+        assert ev.ex_date == "2026-01-19"
+
+    def test_invalid_ex_date_returns_none(self):
+        row = {"除息日": "nan", "每10份分红": "每10份派现金0.0500元"}
+        assert fetch_dividend._parse_dividend_row(row, "000001", "test") is None
+
+    def test_slash_separated_date_normalized(self):
+        row = {
+            "权益登记日": "2026/01/19",
+            "除息日": "2026/01/19",
+            "每10份分红": "每10份派现金0.0500元",
+        }
+        ev = fetch_dividend._parse_dividend_row(row, "000001", "test")
+        assert ev is not None
+        assert ev.record_date == "2026-01-19"
+        assert ev.ex_date == "2026-01-19"
 
     def test_large_dividend(self):
         row = {
@@ -310,6 +354,35 @@ class TestCheckDividends:
             call.kwargs["status"] == "ignored"
             for call in mock_update.call_args_list
         )
+
+    def test_nan_record_date_falls_back_to_ex_date(self):
+        """权益登记日为 NaN 时按除息日回放份额，仍有持仓就应正常提醒。"""
+        from datetime import datetime, timedelta
+
+        today = datetime.now(fetch_dividend.config.TIMEZONE).date()
+        ex_date = (today - timedelta(days=10)).isoformat()
+        div_rows = [{
+            "权益登记日": float("nan"), "除息日": ex_date,
+            "每10份分红": "每10份派现金1.0000元", "分红发放日": ex_date,
+        }]
+        fake = _fake_akshare(_div_df(div_rows))
+        existing_txs = [
+            _buy_tx("000001", (today - timedelta(days=30)).isoformat(), shares=1000),
+        ]
+
+        with patch.dict(fetch_dividend._DIV_CACHE, {}, clear=True):
+            with (
+                patch("zfundpilot.fetch_dividend.db.get_funds", return_value=[_make_fund("000001")]),
+                patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=existing_txs),
+                patch("zfundpilot.fetch_dividend.db.get_dividend_alerts", return_value=[]),
+                patch.dict(sys.modules, {"akshare": fake}),
+            ):
+                events = fetch_dividend.check_dividends()
+
+        assert len(events) == 1
+        assert events[0].record_date == ""
+        assert events[0].held_shares == 1000
+        assert events[0].estimated_amount == 100.0
 
     def test_uses_historical_shares_not_current_shares(self):
         """登记日前买入 1000 份、登记日后加仓 500 份，提醒金额只按 1000 份算。"""

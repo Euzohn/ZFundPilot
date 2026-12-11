@@ -388,7 +388,7 @@ ZFundPilot/
 - **基金元数据刷新（共享）**：`refresh_fund_metadata()` = `_refresh_purchase_status()` + `_refresh_trade_calendar()` + `_refresh_risk_levels()` 三项。定时净值更新后（`_run_nav_update`）与手动刷新（`api.update_nav`）共用，刷新后清 `analysis` 缓存，确保两路行为一致、接口立即返回新值
 - **风险等级启动补全**：`_bootstrap_risk_levels()` 在调度器启动时补抓 `risk_level` 为空的基金（部署后无需等到 21:00 定时任务即可展示），仅处理空值避免每次重启全量抓取
 - **分红检测任务**：每天 09:30 执行 `_run_dividend_check()`（`dividend_check` cron job），扫描持仓基金的未记录分红事件，新发现的存入 `dividend_alerts` 表。开关存 `preferences` 表 key=`dividend_auto_check`，默认启用。`_bootstrap_dividend_check()` 启动时若已过 09:30 且今日未执行过，立即补跑
-- **分红资格口径**：`check_dividends()` 不再把基金最近 90 天的全部分红直接套到当前持仓，而是按 `(基金, 渠道)` 回放买入/卖出/再投资流水，计算**权益登记日开始时**的持有份额；登记日前未持有、登记日当天申购、登记日前一天 15:00 后的 T+1 买入均不生成提醒。同一基金多渠道分别判断，提醒金额使用登记日历史份额而非当前份额；最近 90 天有交易或当前仍持有的渠道均纳入扫描，避免区间内卖出后漏报
+- **分红资格口径**：`check_dividends()` 不再把基金最近 90 天的全部分红直接套到当前持仓，而是按 `(基金, 渠道)` 回放买入/卖出/再投资流水，计算**权益登记日开始时**的持有份额；登记日前未持有、登记日当天申购、登记日前一天 15:00 后的 T+1 买入均不生成提醒。同一基金多渠道分别判断，提醒金额使用登记日历史份额而非当前份额；最近 90 天有交易或当前仍持有的渠道均纳入扫描，避免区间内卖出后漏报。分红日期单元格经 `_date_only()` 统一为补零的 `YYYY-MM-DD`，`NaN`/`NaT`/`pd.NA` 等缺失权益登记日回退除息日，非法除息日跳过；T+1 生效日优先按 `trade_calendar` 找下一交易日（含法定节假日/调休），日历缺失或超范围时回退跳过周末
 - **无效分红提醒自动清理**：`check_dividends()` 抓取数据时同步收集 `fetched_ex_dates`/`fetched_funds`（`fetched_funds.add(code)` 在空响应检查之前执行，确保 AkShare 返回空 DataFrame 的基金如 QDII 其提醒也被清理），调用 `_cleanup_stale_alerts()` 校验现有 pending 提醒是否仍存在于源数据中，**且权益登记日该渠道确有持仓**；任一条件不满足则自动标记为 `ignored`。「源确认无分红」（空表 / No tables found）抓取路径仅在 48h 时效（`_STALE_FALLBACK_MAX_AGE`）内回退 stale 缓存，缓存老化视为真正空放行清理——幽灵在源修正后约 2 天内自愈（无上限回退曾使幽灵永久残留，如 019172 假 2026-11-30 分红）；真正网络失败路径保留无上限回退。TTL 兜底：pending 超 90 天（`_LOOKBACK_DAYS`）自动 ignore，防 fetch 持续失败的基金提醒永久残留。SQLite `created_at` 是朴素无时区字符串，与 aware `cutoff` 比较前补 `config.TIMEZONE`。清理数量存入 `fetch_dividend._last_cleanup_count`，`POST /api/dividends/scan` 响应含 `cleaned` 字段，scheduler 日志/审计也含清理计数
 
 ---
@@ -624,6 +624,7 @@ cd frontend && npx tsc --noEmit   # 前端类型检查
 
 ### [0.32.0] - 2026-12-09
 
+- fix: 分红日期与 T+1 follow-up——`_date_only()` 对 `2026/1/9` 等未补零日期输出规范 `2026-01-09`，避免字符串窗口比较失真；T+1 生效日优先查 `trade_calendar` 跳过法定节假日/调休，日历缺失/超范围回退跳过周末。补齐 `CONTEXT`/`DATABASE` 说明及 2 例回归
 - fix: 分红提醒按权益登记日校验历史持仓——此前 `check_dividends()` 以当前持仓绑定基金最近 90 天全部分红，首次买入基金也会收到买入前历史分红且按当前份额虚算金额（实例：008163 于 12-11 首次买入，误报 10-13/11-05/12-04）。现按 `(基金, 渠道)` 回放买入/卖出/再投资流水计算权益登记日开始时份额，登记日当天申购与 T+1 未确认不享、当天赎回仍享有；扫描覆盖最近 90 天有交易或当前仍持有的渠道，已有 pending 登记日无持仓自动 ignored。新增 6 例回归（买入前、同日/T+1、历史份额、卖出后、同日赎回、渠道独立）
 - feat: macOS Apple Silicon 桌面客户端（Electron + PyInstaller sidecar）——`desktop/` 单实例/固定 17653/sidecar 监督/托盘/下载/外链/更新检查/日志；`packaging/` one-folder 收集 akshare/py_mini_racer/curl_cffi，`--smoke-test` 自检 API+内嵌前端+V8/curl_cffi；后端冻结数据目录兜底、`ZFUNDPILOT_FRONTEND_DIST`、桌面启动令牌、`ZFUNDPILOT_DISABLE_SCHEDULER`；ad-hoc 签名 + hardened runtime（app 与 sidecar 均带 allow-jit）；DMG 由 hdiutil 生成；CI `desktop-macos.yml`（macos-15/Python 3.11/打包冒烟/draft release）。本地 sidecar 178MB、DMG 207MB，`api/static/native` 与打包 App 冒烟全绿，新增后端 11 例
 - fix: 设置页无密码时仍显示账户与 Agent 页签，新增 `POST /api/auth/setup` 首设密码并自动登录（后端 5 例、前端 2 例）

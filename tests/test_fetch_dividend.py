@@ -63,11 +63,29 @@ class TestHoldingEffectiveDate:
         """周五 15:00 后（T+1）买入按下一交易日周一确认，
         不享周一登记日分红。"""
         tx = _buy_tx("000001", "2026-12-11", is_t1=True)  # 周五
-        assert fetch_dividend._holding_effective_date(tx) == "2026-12-14"  # 周一
+        with patch("zfundpilot.fetch_dividend.db.trade_calendar_covers", return_value=False):
+            assert fetch_dividend._holding_effective_date(tx) == "2026-12-14"  # 周一
 
     def test_t1_buy_normal_weekday(self):
         tx = _buy_tx("000001", "2026-12-10", is_t1=True)  # 周四
-        assert fetch_dividend._holding_effective_date(tx) == "2026-12-11"
+        with patch("zfundpilot.fetch_dividend.db.trade_calendar_covers", return_value=False):
+            assert fetch_dividend._holding_effective_date(tx) == "2026-12-11"
+
+    def test_t1_buy_uses_trade_calendar_for_holiday(self):
+        """交易日历可用时跳过法定节假日，而不是只跳过周末。"""
+        from datetime import datetime
+
+        tx = _buy_tx("000001", "2026-12-17", is_t1=True)  # 周四
+
+        def trading_day(date_str: str) -> bool:
+            d = datetime.strptime(date_str, "%Y-%m-%d")
+            return d.weekday() < 5 and date_str not in {"2026-12-18"}
+
+        with (
+            patch("zfundpilot.fetch_dividend.db.trade_calendar_covers", return_value=True),
+            patch("zfundpilot.fetch_dividend.db.is_trading_day", side_effect=trading_day),
+        ):
+            assert fetch_dividend._holding_effective_date(tx) == "2026-12-21"
 
     def test_non_t1_buy_uses_trade_date(self):
         tx = _buy_tx("000001", "2026-12-11", is_t1=False)
@@ -117,6 +135,17 @@ class TestParseDividendRow:
         assert ev is not None
         assert ev.record_date == "2026-01-19"
         assert ev.ex_date == "2026-01-19"
+
+    def test_slash_date_without_zero_padding_is_canonicalized(self):
+        row = {
+            "权益登记日": "2026/1/9",
+            "除息日": "2026/1/9",
+            "每10份分红": "每10份派现金0.0500元",
+        }
+        ev = fetch_dividend._parse_dividend_row(row, "000001", "test")
+        assert ev is not None
+        assert ev.record_date == "2026-01-09"
+        assert ev.ex_date == "2026-01-09"
 
     def test_large_dividend(self):
         row = {
@@ -485,6 +514,7 @@ class TestCheckDividends:
                 ]),
                 patch("zfundpilot.fetch_dividend.db.get_transactions", return_value=existing_txs),
                 patch("zfundpilot.fetch_dividend.db.get_dividend_alerts", return_value=[]),
+                patch("zfundpilot.fetch_dividend.db.trade_calendar_covers", return_value=False),
                 patch.dict(sys.modules, {"akshare": fake}),
             ):
                 events = fetch_dividend.check_dividends()

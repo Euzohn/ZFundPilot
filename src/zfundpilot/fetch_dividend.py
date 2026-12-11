@@ -163,10 +163,34 @@ def _date_only(value) -> str:
         pass
     text = str(value).strip()[:10].replace("/", "-")
     try:
-        datetime.strptime(text, "%Y-%m-%d")
+        parsed = datetime.strptime(text, "%Y-%m-%d")
     except (TypeError, ValueError):
         return ""
-    return text
+    return parsed.strftime("%Y-%m-%d")
+
+
+def _next_trading_day(date_str: str) -> str:
+    """返回 ``date_str`` 之后的下一交易日。
+
+    优先使用持久化 A 股交易日历（覆盖法定节假日/调休）；日历缺失或超出
+    覆盖范围时退化为跳过周末的保守规则，避免因日历不可用直接卡死。
+    """
+    d = datetime.strptime(date_str[:10], "%Y-%m-%d") + timedelta(days=1)
+    for _ in range(30):
+        candidate = d.strftime("%Y-%m-%d")
+        try:
+            covered = db.trade_calendar_covers(candidate)
+            if covered and db.is_trading_day(candidate):
+                return candidate
+            if not covered and d.weekday() < 5:
+                return candidate
+        except Exception:
+            if d.weekday() < 5:
+                return candidate
+        d += timedelta(days=1)
+    while d.weekday() >= 5:
+        d += timedelta(days=1)
+    return d.strftime("%Y-%m-%d")
 
 
 def _parse_dividend_row(row: dict, fund_code: str, fund_name: str) -> DividendEvent | None:
@@ -210,17 +234,13 @@ def _holding_effective_date(tx: Transaction) -> str:
     份额在确认日才到账，因此分红资格顺延到确认日。卖出/再投资直接使用
     交易日期。
 
-    这里只跳过周末（无交易日历依赖）；法定节假日顺延的极端情形可能多算
-    一天，但仅在「15:00 后买入 + 紧邻长假」时影响一次提醒。
+    优先使用交易日历跳过法定节假日/调休；日历缺失时退化为跳过周末。
     """
     if tx.action == ACTION_BUY and tx.is_t1 and tx.date:
         try:
-            d = datetime.strptime(tx.date[:10], "%Y-%m-%d") + timedelta(days=1)
+            return _next_trading_day(tx.date)
         except (ValueError, TypeError):
             return tx.date
-        while d.weekday() >= 5:  # 5=周六，6=周日
-            d += timedelta(days=1)
-        return d.strftime("%Y-%m-%d")
     return tx.date
 
 

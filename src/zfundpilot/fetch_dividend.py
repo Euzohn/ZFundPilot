@@ -230,13 +230,15 @@ def _date_close(d1: str, d2: str, tolerance: int = 3) -> bool:
 def _holding_effective_date(tx: Transaction) -> str:
     """返回交易对分红资格生效的日期。
 
-    买入按交易日记录；15:00 后（is_t1）的买入按下一交易日的净值确认，
-    份额在确认日才到账，因此分红资格顺延到确认日。卖出/再投资直接使用
-    交易日期。
+    买入/卖出都按交易日记录；15:00 后（is_t1）的交易按下一交易日的净值
+    确认，份额在确认日才到账/扣减，因此分红资格也以确认日为准。对买入来
+    说，确认日当天申购不享本次分红；对卖出来说，确认日当天赎回仍享有
+    （例如登记日前一天 15:00 后赎回，等价于登记日当天赎回）。再投资直接
+    使用交易日期。
 
     优先使用交易日历跳过法定节假日/调休；日历缺失时退化为跳过周末。
     """
-    if tx.action == ACTION_BUY and tx.is_t1 and tx.date:
+    if tx.action in (ACTION_BUY, ACTION_SELL) and tx.is_t1 and tx.date:
         try:
             return _next_trading_day(tx.date)
         except (ValueError, TypeError):

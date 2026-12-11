@@ -42,6 +42,15 @@ def _buy_tx(code, date, shares=1000.0, channel="", is_t1=False):
     )
 
 
+def _sell_tx(code, date, shares=1000.0, channel="", is_t1=False):
+    """构造一笔已确认份额的卖出流水。"""
+    return Transaction(
+        fund_code=code, action=ACTION_SELL, date=date,
+        amount=shares, shares=shares, nav=1.0, channel=channel,
+        is_t1=is_t1,
+    )
+
+
 class TestDateClose:
     def test_same_day(self):
         assert fetch_dividend._date_close("2025-09-22", "2025-09-22", tolerance=3)
@@ -90,6 +99,29 @@ class TestHoldingEffectiveDate:
     def test_non_t1_buy_uses_trade_date(self):
         tx = _buy_tx("000001", "2026-12-11", is_t1=False)
         assert fetch_dividend._holding_effective_date(tx) == "2026-12-11"
+
+    def test_t1_sell_uses_next_trading_day(self):
+        """15:00 后赎回同样按下一交易日净值确认，登记日当天赎回仍享有。"""
+        tx = _sell_tx("000001", "2026-12-11", is_t1=True)  # 周五
+        with patch("zfundpilot.fetch_dividend.db.trade_calendar_covers", return_value=False):
+            assert fetch_dividend._holding_effective_date(tx) == "2026-12-14"  # 周一
+
+    def test_t1_sell_before_record_date_still_entitled(self):
+        """登记日前一天 15:00 后赎回等价于登记日当天赎回，份额不应被扣除。"""
+        txs = [
+            _buy_tx("000001", "2026-12-01", shares=1000),
+            _sell_tx("000001", "2026-12-11", shares=1000, is_t1=True),
+        ]
+        with patch("zfundpilot.fetch_dividend.db.trade_calendar_covers", return_value=False):
+            assert fetch_dividend._shares_before(txs, "2026-12-14") == 1000
+
+    def test_non_t1_sell_before_record_date_not_entitled(self):
+        """登记日前一天 15:00 前赎回不享有分红，份额应被扣除。"""
+        txs = [
+            _buy_tx("000001", "2026-12-01", shares=1000),
+            _sell_tx("000001", "2026-12-11", shares=1000, is_t1=False),
+        ]
+        assert fetch_dividend._shares_before(txs, "2026-12-14") == 0
 
 
 class TestParseDividendRow:

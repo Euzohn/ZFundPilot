@@ -45,6 +45,9 @@
   </table>
   <p><b>交易管理</b> — 交易录入、流水查看、CSV 导入导出、截图导入（AI 视觉模型识别交易/持仓）、定投计划自动执行</p>
   <br>
+  <img src="assets/readme/screenshots_zh/proposals.webp" alt="待确认提案" width="90%">
+  <p><b>待确认提案</b> — Agent 提案队列、风险摘要与人工审批，批准后写入账本并记录审计</p>
+  <br>
   <img src="assets/readme/screenshots_zh/update.webp" alt="净值更新" width="90%">
   <p><b>净值更新</b> — 天天基金优先、AkShare 兜底，批量拉取净值历史</p>
   <br>
@@ -67,7 +70,7 @@
   <p><b>定投回测</b> — DCA vs 一次性投入，XIRR 年化、最大回撤、夏普比率</p>
   <br>
   <img src="assets/readme/screenshots_zh/setting.webp" alt="设置" width="90%">
-  <p><b>设置</b> — 账户管理、AI 配置、偏好设置、审计日志</p>
+  <p><b>设置</b> — 账户与安全、Agent 接入与令牌、AI 配置、偏好设置、审计日志</p>
 
 </details>
 </div>

@@ -45,6 +45,9 @@
   </table>
   <p><b>Transactions</b> — Trade entry, transaction log, CSV import/export, screenshot import (AI vision recognition of trades/holdings), auto-invest plans</p>
   <br>
+  <img src="assets/readme/screenshots_en/proposals.webp" alt="Pending Proposals" width="90%">
+  <p><b>Pending Proposals</b> — Agent proposal queue with risk summary and human approval; approved changes are written to the ledger and audited</p>
+  <br>
   <img src="assets/readme/screenshots_en/update.webp" alt="NAV Updates" width="90%">
   <p><b>NAV Updates</b> — Tiantian Fund primary, AkShare fallback, bulk NAV history fetch</p>
   <br>
@@ -67,7 +70,7 @@
   <p><b>DCA Backtest</b> — DCA vs lump-sum, XIRR annualized return, max drawdown, Sharpe ratio</p>
   <br>
   <img src="assets/readme/screenshots_en/setting.webp" alt="Settings" width="90%">
-  <p><b>Settings</b> — Account management, AI config, preferences, audit log</p>
+  <p><b>Settings</b> — Account security, Agent access tokens, AI config, preferences, audit log</p>
 
 </details>
 </div>

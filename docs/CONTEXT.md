@@ -286,9 +286,9 @@ ZFundPilot/
 
 ### fund_filter.py — 基金筛选
 
-- `load_fund_universe()`: 天天基金 `fundcode_search.js` 全市场基金池（24h 本地缓存），自动分类类型/板块
+- `load_fund_universe(force_refresh=False)`: 天天基金 `fundcode_search.js` 全市场基金池，自动分类类型/板块。**stale-while-revalidate**——有缓存就先返回（TTL 24h），过期只触发后台单线程刷新（`_UNIVERSE_REFRESH_LOCK`/`_UNIVERSE_REFRESHING` 防重复提交，`config._atomic_write` 原子落盘避免半个 JSON），只有首次无缓存或显式 `force_refresh=True` 才同步抓取（空/损坏缓存等同无缓存），交互请求不再被外部站点阻塞
 - `filter_funds(types, sectors, keyword, limit, offset, with_metrics)`: 按条件筛选
-- `with_metrics=True` 时 `_enrich_with_metrics()` 用 `_EXECUTOR`（6 线程池）对 Top 30 并发补充：`_enrich_one()` 复用 `compare.py` 的 `_get_cached_nav()`/`_get_fund_archive()`/`_calculate_period_return()`/`_calculate_max_drawdown()`/`_calculate_volatility()`/`_calculate_sharpe()`
+- `with_metrics=True` 时调 `enrich_page_metrics()`（`_ENRICH_GATE` 2 并发闸门，与 Agent `screen_funds` 共用）：额度已满立即抛 `EnrichmentBusy`，**网页路径降级返回基础列表**（不排队、不挂 60s 超时，重新筛选会再试）；否则用 `_EXECUTOR`（6 线程池）对 Top 30 并发跑 `_enrich_snapshot()`（复用 `compare.py` 的 `_get_cached_nav()`/`_get_fund_archive()`/`_calculate_period_return()`/`_calculate_max_drawdown()`/`_calculate_volatility()`/`_calculate_sharpe()`），只把已完成快照写回，超时项不写回。`_enrich_with_metrics()` 仅剩测试引用（旧路径），生产不用
 - `FundFilterItem`: `code`/`name`/`type`/`sector`（基础）+ `scale`/`manager`/`inception_date`（档案）+ `institution_ratio`/`individual_ratio`/`internal_ratio`/`holder_report_date`（持有结构）+ `returns`/`risk`（指标）+ `index_tag`（指数分类）
 - 指标增强（Top 30，6 线程）同时补充持有结构（`fetch_holder_structure` 单只约 2–6 KB，失败不阻断其他字段）；选基页展示「机构占比」列（可排序，悬停显示报告期）
 - `index_tag`：`fetch_fund._classify_index(name, type)` 按名称关键词把指数型基金归入 `broad`（宽基）/ `sector`（行业）/ `theme`（主题），非指数型或无法判断为 `""`。匹配顺序主题→行业→宽基（「中证500信息技术」等窄基归行业）；QDII 需名称含指数/ETF/联接/LOF 才视为指数产品；债券指数与「混合/股票且无指数信号」的 LOF 误判主动基金不打标。仅用名称关键词，无新数据源

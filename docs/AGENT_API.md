@@ -741,7 +741,7 @@ curl -s -H "Authorization: Bearer $ZFUNDPILOT_AGENT_TOKEN" \
 
 `data` 字段：`ok`、`code`、`message`、`count`、`total`、`pagination`、`funds[]`；每项为 `{code, name, type, sector}`。
 
-> 匹配是字面子串，不支持正则或任意查询表达式；结果按基金代码升序。基金池缓存未命中时会联网刷新，文件缓存有效期为 24 小时。有效查询无匹配时 `ok=true` 且 `funds=[]`；基金池加载失败时仍返回 HTTP 200，但 `ok=false`、`code="universe_failed"`，调用方必须先检查 `ok`。类型与板块来自名称推断，仅用于候选检索。
+> 匹配是字面子串，不支持正则或任意查询表达式；结果按基金代码升序。基金池文件缓存有效期 24 小时：有缓存时先返回本地数据，过期后仅在后台单线程刷新（不阻塞本次请求）；只有无缓存时才同步联网抓取。有效查询无匹配时 `ok=true` 且 `funds=[]`；基金池加载失败时仍返回 HTTP 200，但 `ok=false`、`code="universe_failed"`，调用方必须先检查 `ok`。类型与板块来自名称推断，仅用于候选检索。
 
 ### 5.19 `GET /api/agent/tools/screen`
 
@@ -763,7 +763,7 @@ curl -s -H "Authorization: Bearer $ZFUNDPILOT_AGENT_TOKEN" \
 - 每只基金：`{code, name, type, sector, scale, manager, inception_date, institution_ratio, individual_ratio, internal_ratio, holder_report_date, returns, risk, metrics_status}`。`*_ratio` 为百分比（最新报告期），`holder_report_date` 为报告期 `YYYY-MM-DD`；无数据为 `null` / 空串，不补零。
 - `metrics_status`：`not_requested`（未请求）、`over_limit`（超出前 30 项）、`ok`（已补）、`unavailable`（失败或超时）；值为 `null` 表示未取到，不补零。
 
-> `with_metrics=true` 会访问外部净值/档案接口，**可能较慢**，且只覆盖**当前页按代码升序的前 30 项**，不是全市场收益排名。增强并发上限为 2，满额立即返回 `429`（不排队）；超时只返回已完成项，未完成项标为 `unavailable`，后台任务结束后才释放并发额度。需要精确对比时用 `funds/compare`。未知类型/板块、超过 20 个过滤值或关键词超长返回 `400`。
+> `with_metrics=true` 会访问外部净值/档案接口，**可能较慢**，且只覆盖**当前页按代码升序的前 30 项**，不是全市场收益排名。增强并发上限为 2，满额立即返回 `429`（不排队）；超时只返回已完成项，未完成项标为 `unavailable`，后台任务结束后才释放并发额度。网页选基页与本工具共用这份 2 并发额度，网页正在增强时本端点可能直接返回 `429`。需要精确对比时用 `funds/compare`。未知类型/板块、超过 20 个过滤值或关键词超长返回 `400`。
 
 ### 5.20 `POST /api/agent/tools/backtest/dca`
 
@@ -1585,3 +1585,4 @@ curl -s -H "Authorization: Bearer $ZFUNDPILOT_AGENT_TOKEN" \
 | 2026-11-27 | 新增只读工具 `get_index_valuation`（`GET /api/agent/tools/valuation`，复用 `funds:read`，不新增 scope）：宽基指数 PE/PB 百分位与估值温度，复用 `valuation.list_valuations()` 读缓存（TTL 24h），不提供强制刷新参数；可选 `code` 过滤单只指数（未知代码 `404 not_found`），单只降级 `ok=false`/`stale` 不拖垮整体；MCP 同步暴露（只读注解），工具总数 33→34 |
 | 2026-11-29 | 新增 2 个只读工具（34→36，不新增 scope）：① `get_fund_insights`（`GET /api/agent/tools/funds/{code}/insights`，`funds:read`）——基金深度档案聚合持仓/同类排名/经理档案三分区，复用网页详情三条读路径（各自 1h 缓存），无强制刷新；分区独立降级（`degraded`），`ranking_limit` 1–1000（默认 120）截取最近排名点并给 `total_points`；未收录基金 `404 not_found`；限流 20 次/分钟。② `list_notifications`（`GET /api/agent/tools/notifications`，`health:read`）——统一站内通知只读列表（P3 决策 D5 落地），`status`（unread/read/dismissed）与 `source_type` 六类白名单过滤、分页；标记已读/忽略仍仅限网页，本工具不写通知状态。MCP 同步暴露（只读注解） |
 | 2026-12-03 | 定投计划新增计划级手续费策略 `fee_mode`（`auto`/`free`）：`create_plan`/`update_plan` 可选传 `fee_mode`，`list_auto_invest_plans` 返回该字段，计划 `row_digest` 纳入 `fee_mode`（上线后旧待审计划提案会一次性 `409 target_changed`）。`free` 计划执行（调度器/网页/`execute_plan`）时 `fee=0` 且不抓费率；`execute_plan` 的显式 `fee`（含 0）与 `free` 计划均给流水打 `fee_locked=1`，净值回填/重算跳过手续费，避免免收的 0 被公开费率覆盖。`execute_plan` 摘要新增 `fee_locked`，`fee_source` 新增 `plan_free`；交易详情/回填预检的服务端行为不变（`fee_locked` 不在交易 `row_digest` 内） |
+| 2026-12-13 | 基金池改为 stale-while-revalidate（`search`/`screen` 与网页选基共用）：过期缓存先返回本地数据、后台单线程刷新，仅无缓存时才同步联网（TTL 24 小时与响应字段不变）；网页选基页与 `screen` 共用 2 并发指标增强额度，额度满时网页降级为基础列表、`screen` 仍直接 `429`（不排队） |

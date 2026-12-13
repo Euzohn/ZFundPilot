@@ -96,6 +96,19 @@ class TestFilterFundsIndexTag:
     def test_index_tag_survives_metrics_enrichment(self, monkeypatch):
         """指标增强只改 scale/returns/risk，不得丢失 index_tag。"""
         monkeypatch.setattr(fund_filter, "load_fund_universe", lambda force_refresh=False: _UNIVERSE)
-        monkeypatch.setattr(fund_filter, "_enrich_with_metrics", lambda items: None)
+        # 网页路径已改走 enrich_page_metrics → _enrich_snapshot；这里 patch 快照生产者，
+        # 保持真实增强链路（并发闸门 + 快照写回）但不联网。
+        monkeypatch.setattr(fund_filter, "_enrich_snapshot", lambda item: {
+            "scale": 100.0,
+            "manager": "基金经理",
+            "inception_date": "2010-01-01",
+            "institution_ratio": 1.0,
+            "individual_ratio": 2.0,
+            "internal_ratio": 0.0,
+            "holder_report_date": "2026-06-30",
+            "returns": {"1y": 0.1},
+            "risk": {"volatility": 0.2},
+        })
         result = fund_filter.filter_funds(limit=50, with_metrics=True)
         assert result.funds[1].index_tag == "broad"
+        assert result.funds[1].scale == 100.0

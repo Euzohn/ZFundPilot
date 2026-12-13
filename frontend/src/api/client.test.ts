@@ -89,6 +89,26 @@ describe("首次设置密码", () => {
   })
 })
 
+describe("基金筛选请求", () => {
+  it("AbortSignal 传给 fetch，且不会被序列化进 JSON 请求体", async () => {
+    const controller = new AbortController()
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, {
+      ok: true,
+      funds: [],
+      total: 0,
+      message: "",
+      code: "",
+    }))
+
+    await api.filterFunds({ keyword: "测试", signal: controller.signal })
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toContain("/api/funds/filter")
+    expect(init.signal).toBe(controller.signal)
+    expect(JSON.parse(String(init.body))).toEqual({ keyword: "测试" })
+  })
+})
+
 describe("错误对象附带 status/body/code", () => {
   it("409 detail 解析：下游可用 err.status === 409 识别重复执行", async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse(409, { detail: "该定投计划今日已执行" }))

@@ -1579,6 +1579,7 @@ const zh = {
     loadingMetrics: "搜索中...",
     metricsLoading: "指标加载中...",
     searchFailed: "筛选请求失败",
+    connectionFailed: "无法连接后端服务，请稍后重试",
     return1y: "近1年",
     indexTag: "指数类型",
     trend: "近1年走势",

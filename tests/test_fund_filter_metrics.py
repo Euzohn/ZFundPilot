@@ -11,8 +11,7 @@ from zfundpilot import fund_filter
 
 
 def _item(code: str = "005827") -> fund_filter.FundFilterItem:
-    return fund_filter.FundFilterItem(
-        code=code, name="测试基金", type="混合型", sector="科技")
+    return fund_filter.FundFilterItem(code=code, name="测试基金", type="混合型", sector="科技")
 
 
 def test_enrich_page_metrics_returns_snapshot_without_mutating_items(monkeypatch):
@@ -24,8 +23,7 @@ def test_enrich_page_metrics_returns_snapshot_without_mutating_items(monkeypatch
         "returns": {"1y": 0.1},
         "risk": {"volatility": 0.2},
     }
-    monkeypatch.setattr(
-        fund_filter, "_enrich_snapshot", lambda item: dict(snapshot))
+    monkeypatch.setattr(fund_filter, "_enrich_snapshot", lambda item: dict(snapshot))
 
     snapshots, stats = fund_filter.enrich_page_metrics(items, timeout=5)
 
@@ -61,6 +59,30 @@ def test_enrich_page_metrics_empty_page_is_complete():
     assert stats.complete is True
 
 
+def test_filter_funds_returns_base_list_when_metrics_gate_is_full(monkeypatch):
+    """网页筛选并发已满时快速降级，不排队、不让请求挂到超时。"""
+    gate = threading.BoundedSemaphore(1)
+    assert gate.acquire(blocking=False)
+    monkeypatch.setattr(fund_filter, "_ENRICH_GATE", gate)
+    monkeypatch.setattr(
+        fund_filter,
+        "load_fund_universe",
+        lambda: [
+            {"code": "005827", "name": "测试基金", "type": "混合型", "sector": "科技"},
+        ],
+    )
+
+    try:
+        result = fund_filter.filter_funds(with_metrics=True)
+    finally:
+        gate.release()
+
+    assert result.ok is True
+    assert [item.code for item in result.funds] == ["005827"]
+    assert result.funds[0].returns is None
+    assert result.funds[0].risk is None
+
+
 def _snapshot(scale: float = 100.0) -> dict:
     return {
         "scale": scale,
@@ -76,8 +98,7 @@ def _snapshot(scale: float = 100.0) -> dict:
 
 
 def test_enrich_with_metrics_applies_completed_snapshots(monkeypatch):
-    monkeypatch.setattr(
-        fund_filter, "_enrich_snapshot", lambda item: _snapshot())
+    monkeypatch.setattr(fund_filter, "_enrich_snapshot", lambda item: _snapshot())
     items = [_item()]
 
     fund_filter._enrich_with_metrics(items)

@@ -22,6 +22,13 @@ type SortField = "code" | "1y" | "max_drawdown" | "volatility" | "scale" | "inst
 
 const PAGE_SIZE = 50
 
+function isConnectionError(error: unknown): boolean {
+  return error instanceof TypeError || (
+    error instanceof Error &&
+    /Failed to fetch|Load failed|NetworkError|ERR_EMPTY_RESPONSE/i.test(error.message)
+  )
+}
+
 // 指数分类徽章配色（宽基/行业/主题）
 const INDEX_TAG_STYLE: Record<string, string> = {
   broad: "border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400",
@@ -53,6 +60,7 @@ export default function Screener() {
 
   const skipAutoSearch = useRef(true)
   const searchIdRef = useRef(0)
+  const searchAbortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
     api.getKeywordMaps().then((m) => {
@@ -61,9 +69,17 @@ export default function Screener() {
     }).catch(() => {})
   }, [])
 
+  useEffect(() => () => {
+    searchAbortRef.current?.abort()
+    searchIdRef.current += 1
+  }, [])
+
   const isCodeSearch = (kw: string) => /^\d{6}$/.test(kw)
 
   const handleSearch = useCallback(async (offsetOverride?: number) => {
+    searchAbortRef.current?.abort()
+    const controller = new AbortController()
+    searchAbortRef.current = controller
     const kw = keyword.trim()
     const codeMode = isCodeSearch(kw)
     const searchTypes = codeMode ? [] : types
@@ -85,7 +101,7 @@ export default function Screener() {
     try {
       const res = await api.filterFunds({
         types: searchTypes, sectors: searchSectors, keyword: kw, limit: PAGE_SIZE, offset,
-        with_metrics: false,
+        with_metrics: false, signal: controller.signal,
       })
       if (mySearchId !== searchIdRef.current) return
       if (res.ok) {
@@ -105,7 +121,7 @@ export default function Screener() {
       }
     } catch (e: unknown) {
       if (mySearchId !== searchIdRef.current) return
-      setError(e instanceof Error ? e.message : t.screener.searchFailed)
+      setError(isConnectionError(e) ? t.screener.connectionFailed : e instanceof Error ? e.message : t.screener.searchFailed)
       setLoading(false)
       return
     }
@@ -117,7 +133,7 @@ export default function Screener() {
     try {
       const res2 = await api.filterFunds({
         types: searchTypes, sectors: searchSectors, keyword: kw, limit: PAGE_SIZE, offset,
-        with_metrics: true,
+        with_metrics: true, signal: controller.signal,
       })
       if (mySearchId !== searchIdRef.current) return
       if (res2.ok) {
@@ -132,7 +148,7 @@ export default function Screener() {
     } finally {
       if (mySearchId === searchIdRef.current) setMetricsLoading(false)
     }
-  }, [types, sectors, keyword, t.screener.searchFailed])
+  }, [types, sectors, keyword, t.screener.connectionFailed, t.screener.searchFailed])
 
   // Auto-search on filter chip change
   useEffect(() => {

@@ -522,10 +522,11 @@ export const api = {
     }),
 
   // Fund filter
-  filterFunds: (params: { types?: string[]; sectors?: string[]; keyword?: string; limit?: number; offset?: number; with_metrics?: boolean }) =>
+  filterFunds: ({ signal, ...params }: { types?: string[]; sectors?: string[]; keyword?: string; limit?: number; offset?: number; with_metrics?: boolean; signal?: AbortSignal }) =>
     request<FilterResponse>("/funds/filter", {
       method: "POST",
       body: JSON.stringify(params),
+      signal,
     }),
 
   // Fund sparklines（选基列表迷你走势，≤50 只）

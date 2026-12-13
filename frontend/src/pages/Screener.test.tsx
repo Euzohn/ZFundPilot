@@ -148,3 +148,31 @@ describe("Screener 批量加自选", () => {
     await waitFor(() => expect(mocks.toast.success).toHaveBeenCalledWith("已加入自选"))
   })
 })
+
+describe("Screener 请求生命周期", () => {
+  it("空响应/断连显示可读的网络错误，而不是 Failed to fetch", async () => {
+    mocks.filterFunds.mockRejectedValueOnce(new TypeError("Failed to fetch"))
+    renderPage()
+
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "测试基金" } })
+    fireEvent.click(screen.getByRole("button", { name: "搜索" }))
+
+    expect(await screen.findByText("无法连接后端服务，请稍后重试")).toBeInTheDocument()
+  })
+
+  it("发起新搜索时取消上一轮未完成请求", async () => {
+    renderPage()
+
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "测试基金" } })
+    fireEvent.click(screen.getByRole("button", { name: "搜索" }))
+    await screen.findByText("000001")
+    await waitFor(() => expect(mocks.filterFunds).toHaveBeenCalledTimes(2))
+    const firstSignals = mocks.filterFunds.mock.calls.map(
+      ([params]) => (params as { signal: AbortSignal }).signal,
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "搜索" }))
+
+    expect(firstSignals.every((signal) => signal.aborted)).toBe(true)
+  })
+})

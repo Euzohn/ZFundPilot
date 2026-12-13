@@ -29,6 +29,8 @@ logger = logging.getLogger(__name__)
 _UNIVERSE_URL = "https://fund.eastmoney.com/js/fundcode_search.js"
 _UNIVERSE_PATH = os.path.join(config.DATA_DIR, "fund_universe.json")
 _UNIVERSE_TTL = 86400
+_UNIVERSE_REFRESH_LOCK = threading.Lock()
+_UNIVERSE_REFRESHING = False
 
 _EXECUTOR = ThreadPoolExecutor(max_workers=6)
 
@@ -39,7 +41,7 @@ _MAX_METRICS_FUNDS = 30
 _ENRICH_MAX_CONCURRENCY = 2
 _ENRICH_TIMEOUT = 20.0
 _ENRICH_GATE = threading.BoundedSemaphore(_ENRICH_MAX_CONCURRENCY)
-# 网页筛选路径的指标增强总等待预算：超时项不写回（快照式，见 _enrich_with_metrics）。
+# 网页筛选路径的指标增强总等待预算：超时项不写回（快照式）。
 _ENRICH_WITH_METRICS_TIMEOUT = 60.0
 
 
@@ -135,22 +137,81 @@ def _fetch_universe_from_web() -> list[dict]:
         return []
 
 
-def load_fund_universe(force_refresh: bool = False) -> list[dict]:
-    """加载基金宇宙（本地缓存优先）。"""
-    if not force_refresh and os.path.exists(_UNIVERSE_PATH):
+def _load_universe_cache() -> tuple[list[dict], float] | None:
+    """读取基金池缓存；返回 (数据, 缓存年龄秒数)，损坏或为空时返回 None。"""
+    if not os.path.exists(_UNIVERSE_PATH):
+        return None
+    try:
+        age = time.time() - os.path.getmtime(_UNIVERSE_PATH)
+        with open(_UNIVERSE_PATH, encoding="utf-8") as f:
+            data = json.load(f)
+        if not isinstance(data, list) or not data:
+            raise ValueError("基金池缓存为空或格式错误")
+        return data, age
+    except Exception:
+        logger.debug("基金池缓存读取失败", exc_info=True)
+        return None
+
+
+def _store_universe(data: list[dict]) -> None:
+    """原子写入基金池缓存，避免刷新中断留下半个 JSON 文件。"""
+    os.makedirs(os.path.dirname(_UNIVERSE_PATH), exist_ok=True)
+    payload = json.dumps(data, ensure_ascii=False).encode("utf-8")
+    config._atomic_write(_UNIVERSE_PATH, payload)
+
+
+def _refresh_universe_in_background() -> None:
+    """后台刷新过期基金池；同一时间最多一个刷新任务。"""
+    global _UNIVERSE_REFRESHING
+    with _UNIVERSE_REFRESH_LOCK:
+        if _UNIVERSE_REFRESHING:
+            return
+        _UNIVERSE_REFRESHING = True
+
+    def _worker() -> None:
+        global _UNIVERSE_REFRESHING
         try:
-            age = time.time() - os.path.getmtime(_UNIVERSE_PATH)
-            if age < _UNIVERSE_TTL:
-                with open(_UNIVERSE_PATH, encoding="utf-8") as f:
-                    return json.load(f)
+            data = _fetch_universe_from_web()
+            if data:
+                _store_universe(data)
         except Exception:
-            logger.debug("基金池缓存读取失败", exc_info=True)
+            logger.warning("后台刷新基金池失败", exc_info=True)
+        finally:
+            with _UNIVERSE_REFRESH_LOCK:
+                _UNIVERSE_REFRESHING = False
+
+    try:
+        threading.Thread(
+            target=_worker, name="fund-universe-refresh", daemon=True,
+        ).start()
+    except Exception:
+        with _UNIVERSE_REFRESH_LOCK:
+            _UNIVERSE_REFRESHING = False
+        raise
+
+
+def load_fund_universe(force_refresh: bool = False) -> list[dict]:
+    """加载基金宇宙。
+
+    有缓存时绝不因 TTL 过期阻塞筛选请求：stale-while-revalidate，先返回旧数据，
+    再由后台单线程刷新。只有首次无缓存或显式 force_refresh=True 才同步抓取。
+    """
+    if force_refresh:
+        data = _fetch_universe_from_web()
+        if data:
+            _store_universe(data)
+        return data
+
+    cached = _load_universe_cache()
+    if cached is not None:
+        data, age = cached
+        if age >= _UNIVERSE_TTL:
+            _refresh_universe_in_background()
+        return data
 
     data = _fetch_universe_from_web()
     if data:
-        os.makedirs(os.path.dirname(_UNIVERSE_PATH), exist_ok=True)
-        with open(_UNIVERSE_PATH, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False)
+        _store_universe(data)
     return data
 
 
@@ -352,7 +413,18 @@ def filter_funds(
     ]
 
     if with_metrics and items:
-        _enrich_with_metrics(items)
+        try:
+            snapshots, _ = enrich_page_metrics(
+                items, timeout=_ENRICH_WITH_METRICS_TIMEOUT)
+        except EnrichmentBusy:
+            # 网页筛选是交互请求：并发增强已满时立即返回基础列表，避免排入
+            # 更长队列后超时/崩溃。用户重新筛选时会再次尝试指标。
+            logger.info("网页筛选指标增强并发已满，返回基础列表")
+        else:
+            for item in items[:_MAX_METRICS_FUNDS]:
+                snapshot = snapshots.get(item.code)
+                if snapshot is not None:
+                    _apply_enrich_snapshot(item, snapshot)
 
     return FilterResponse(funds=items, total=total)
 

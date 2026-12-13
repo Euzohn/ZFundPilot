@@ -1581,6 +1581,7 @@ const en: typeof zh = {
     loadingMetrics: "Searching...",
     metricsLoading: "Loading metrics...",
     searchFailed: "Search failed",
+    connectionFailed: "Unable to reach the backend. Please try again.",
     return1y: "1Y Return",
     indexTag: "Index type",
     trend: "1Y trend",

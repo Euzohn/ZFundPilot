@@ -7,10 +7,10 @@ akshare==1.20.61
 pandas==2.2.3
 numpy==2.1.1
 fastapi==0.139.0
-python-multipart==0.0.22
+python-multipart==0.0.34
 uvicorn[standard]==0.40.0
 httpx==0.27.2
 APScheduler==3.11.3
 bcrypt==5.0.0
-cryptography==46.0.4
+cryptography==51.0.1
 Pillow==13.0.0

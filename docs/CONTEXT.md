@@ -518,6 +518,27 @@ cd frontend && npx tsc --noEmit   # 前端类型检查
   - 默认工作日 21:00 自动拉取所有持仓基金净值
   ```
 
+### 推送前检查（敏感信息）
+
+**每次 `git push` 前都要过一遍待推送内容，确认没有真实密钥、凭证、哈希或个人信息。** 公开仓库一旦推出去即视为泄漏（即使随后 force push 删除，也已被抓取/缓存）。
+
+- 检查范围：`git diff origin/main..HEAD`（含未提交改动时先看 `git status -sb` 与 `git diff`）以及所有新文件；不要只看 `--stat`
+- **禁止提交的真实值**（测试与文档里只能用明显的假值，如 `sk-test`、`zfag_test_token`、bcrypt 占位 `$2b$<cost>$<hash>`）：
+  - AI / 视觉模型 API Key（`sk-...`）、Base URL 里的私有鉴权参数
+  - Agent token（`zfag_...`）、桌面启动令牌 `ZFUNDPILOT_DESKTOP_TOKEN`、网页登录密码
+  - 加密主密钥 / `data/secret.key`、`data/ai_config.json`、`data/*.db`、备份 ZIP、日志（含请求头与 Key）
+  - 由真实数据产生的哈希：bcrypt 密码哈希（`$2a$/$2b$/$2y$`）、`row_digest` / 幂等键 / 提案摘要、审计里的真实用户数据
+  - 真实账号信息（基金账号、身份证、银行卡、手机号、地址）
+- 快速自检（命中后逐条确认是否为假值/示例值）：
+  ```bash
+  git diff origin/main..HEAD | grep -nE 'sk-[A-Za-z0-9_-]{16,}|zfag_[A-Za-z0-9]{8,}|\$2[aby]\$[0-9]{2}\$|BEGIN (RSA |OPENSSH |EC )?PRIVATE KEY' && echo '⚠️ 命中敏感模式，请人工确认'
+  git status --porcelain --untracked-files=all   # 新增/未跟踪文件逐个确认，防止 git add -f 绕过 .gitignore
+  git check-ignore -v data/ai_config.json .env   # 确认敏感路径仍在忽略列表中
+  ```
+- 依赖 `.gitignore` 的覆盖：`data/`（含 `*.db`、`auth.json`、`ai_config.json`、备份 ZIP、日志与 `secret.key`）以及 `.env`、`tmp/`、`dist/`、`build/` 都已忽略；新增数据文件或配置样例时用占位符，不要提交真实值
+- **万一误提交**：先轮换/吊销（换密码、重签 Agent token、换 AI Key），再清理历史；只回滚 commit 不等于止损
+- 已知会命中正则的**合法假值**（确认不是真实数据即可放行）：`api._DUMMY_PASSWORD_HASH`（用户名枚举计时均衡用的随机 bcrypt 哈希）、`tests/test_crypto.py` 的 `sk-old-plaintext-key`（旧版明文兼容用例）、`zfag_whatever` / `zfag_xxxxxxxx`（测试与文档占位）。新增这类常量时要能说明来源，且不得由真实密码 / 真实 token / 真实用户数据派生
+
 ### 文档更新规则
 
 每次功能变更时，**同步更新**以下文档：
@@ -632,6 +653,7 @@ cd frontend && npx tsc --noEmit   # 前端类型检查
 - fix: 桌面运行时加固（端口探测 1.5s 超时、sidecar 10 分钟崩溃滚动窗口、日志 5MB×2 轮转、macOS Template 托盘图标；Node 测试 6 例）
 - fix: 基金筛选请求稳定性——基金池过期时先返回本地缓存并在后台单线程刷新（`_UNIVERSE_REFRESH_LOCK` 去重、`config._atomic_write` 原子落盘），网页指标增强改走 `enrich_page_metrics()` 的 2 并发闸门、额度已满立即降级为基础列表，前端用 `AbortController` 取消上一轮筛选并在断连时显示本地化文案；顺带修复 `test_index_classify` 对已失效 `_enrich_with_metrics` 的空补丁（该用例此前会真实联网），新增基金池缓存回归 3 例
 - security: 截图上传输入边界加固（Pillow 10.4.0 → 13.0.0）——`_compress_image()` 只接受 PNG/JPEG/WebP 白名单格式、像素上限 40MP（模块加载时同步收紧 `Image.MAX_IMAGE_PIXELS`）、解压炸弹 warning 提升为异常，先 `verify()` 再解码，损坏/截断/非图片/超限一律在调用视觉模型前拒绝并返回明确文案；`pyproject.toml` 提为 `Pillow>=13.0.0`、`requirements.txt` 固定 `Pillow==13.0.0`，新增 4 例回归（WebP 放行、格式白名单、像素超限、损坏图片不调用上游）
+- security: 运行时依赖安全升级——`python-multipart 0.0.22 → 0.0.34`、`cryptography 46.0.4 → 51.0.1`，`pyproject.toml` 最低版本同步；`pip-audit -r requirements.txt` 无已知漏洞，后端全量 1920 例通过
 
 ### [0.31.0] - 2026-12-06
 

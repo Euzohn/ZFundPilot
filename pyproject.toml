@@ -22,7 +22,7 @@ classifiers = [
 dependencies = [
     "pandas>=2.0.0",
     "numpy>=1.24.0",
-    "akshare==1.20.61",
+    "akshare==1.20.78",
     "fastapi>=0.110.0",
     "python-multipart>=0.0.34",
     "uvicorn[standard]>=0.29.0",

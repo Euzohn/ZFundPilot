@@ -624,15 +624,19 @@ class SetupAuthRequest(BaseModel):
 _AUTH_SETUP_LOCK = threading.Lock()
 
 
+_DESKTOP_PROBE_PATH = "/api/auth/desktop-probe"
+
+
 @app.middleware("http")
 async def auth_middleware(request: Request, call_next):
-    """所有 /api/* 请求需要认证（/api/auth/login 和 /api/auth/status 除外）。未设置密码时跳过；桌面模式另需启动令牌。"""
+    """所有 /api/* 请求需要认证；桌面探测端点只返回 HMAC proof。"""
     path = request.url.path
     if request.method == "OPTIONS":  # 预检交由 CORS 中间件处理（与 agent_auth 一致）
         return await call_next(request)
     # 桌面客户端启动令牌：即使未设密码也必须校验，阻断本机恶意网页/进程直接
     # 调用 127.0.0.1 上的 API（localhost CSRF / DNS-rebinding）。
-    if config.DESKTOP_TOKEN and path.startswith("/api"):
+    if (config.DESKTOP_TOKEN and path.startswith("/api")
+            and path != _DESKTOP_PROBE_PATH):
         # Agent 工具端点由 agent_auth_middleware 用独立 Agent token 校验，
         # 放行后 MCP/外部 Agent 客户端可直接连接桌面实例，无需获取一次性
         # 桌面启动令牌；无 token 的请求仍会被 Agent 鉴权拒绝。
@@ -660,7 +664,11 @@ async def auth_middleware(request: Request, call_next):
     if path == "/api/agent/tools" or path.startswith("/api/agent/tools/"):
         return await call_next(request)
     # 静态文件（非 /api）和公开认证端点不需要 token
-    if not path.startswith("/api") or path in ("/api/auth/login", "/api/auth/status"):
+    if not path.startswith("/api") or path in (
+        "/api/auth/login",
+        "/api/auth/status",
+        _DESKTOP_PROBE_PATH,
+    ):
         return await call_next(request)
 
     auth_header = request.headers.get("Authorization", "")
@@ -690,6 +698,26 @@ async def auth_middleware(request: Request, call_next):
 def auth_status() -> dict[str, Any]:
     """返回是否需要登录。前端据此决定是否展示登录页。"""
     return {"required": config.AUTH_ENABLED, "version": APP_VERSION}
+
+
+@app.get(_DESKTOP_PROBE_PATH)
+def desktop_probe(request: Request) -> Response:
+    """桌面 sidecar 就绪探测：返回 challenge 的 HMAC proof，不接收令牌。
+
+    无认证可达，但只回 HMAC：既不泄露令牌，也不能用于伪造请求。因此桌面
+    令牌必须保持高熵（Electron 用 32 字节随机数），弱令牌可被离线验证。
+    """
+    if not config.DESKTOP_TOKEN:
+        raise HTTPException(404, "桌面探测未启用")
+    challenge = request.headers.get("X-Desktop-Challenge", "")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", challenge):
+        raise HTTPException(400, "桌面探测 challenge 无效")
+    proof = hmac.new(
+        config.DESKTOP_TOKEN.encode(),
+        challenge.encode(),
+        hashlib.sha256,
+    ).hexdigest()
+    return JSONResponse({"proof": proof}, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/auth/me")

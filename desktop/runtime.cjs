@@ -1,5 +1,6 @@
 "use strict"
 
+const crypto = require("node:crypto")
 const fs = require("node:fs")
 
 /** 过滤掉窗口期之外的崩溃时间戳。 */
@@ -54,32 +55,49 @@ function rotateLogIfNeeded(filePath, maxBytes, backups = 2) {
   return 0
 }
 
-/** 探测端口上是否已有 ZFundPilot/其他服务；超时视为非 ZFundPilot。 */
-async function probeExisting(
+/** 生成桌面 sidecar 就绪探测的 HMAC proof，不传输明文桌面令牌。 */
+function desktopProof(challenge, token) {
+  return crypto.createHmac("sha256", token).update(challenge).digest("hex")
+}
+
+/** 判断 URL 是否与 sidecar 同源，避免 startsWith 前缀绕过。 */
+function isSameOrigin(url, origin) {
+  try {
+    return new URL(url).origin === origin
+  } catch {
+    return false
+  }
+}
+
+/** 无令牌探测端口上是否已有 ZFundPilot 桌面实例（不发送任何秘密）。
+ *
+ * 桌面模式未带 ``X-Desktop-Token`` 时 ``/api/auth/status`` 必然返回 401 +
+ * ``desktop_token_required``；据此识别残留实例，避免第二个后端共享同一份
+ * 数据目录（重复定时任务/定投执行）。
+ */
+async function probeDesktopInstance(
   port,
-  token,
   timeoutMs = 1500,
   fetchImpl = globalThis.fetch,
 ) {
   try {
     const response = await fetchImpl(`http://127.0.0.1:${port}/api/auth/status`, {
-      headers: { "X-Desktop-Token": token },
+      redirect: "error",
       signal: AbortSignal.timeout(timeoutMs),
     })
-    if (response.status === 401) {
-      const body = await response.json().catch(() => ({}))
-      if (body?.error?.code === "desktop_token_required") return "zfundpilot"
-    }
-    return "other"
-  } catch (error) {
-    if (error?.name === "TimeoutError") return "timeout"
-    return "none"
+    if (response.status !== 401) return false
+    const body = await response.json().catch(() => ({}))
+    return body?.error?.code === "desktop_token_required"
+  } catch {
+    return false
   }
 }
 
 module.exports = {
+  desktopProof,
+  isSameOrigin,
+  probeDesktopInstance,
   pruneCrashTimestamps,
-  probeExisting,
   recordCrash,
   shouldFuse,
   rotateLogIfNeeded,

@@ -5,6 +5,8 @@
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import os
 import subprocess
 import sys
@@ -73,6 +75,50 @@ class TestFrontendDistResolution:
 
 
 class TestDesktopToken:
+    def test_desktop_probe_returns_hmac_proof_without_token(self, monkeypatch):
+        monkeypatch.setattr(config, "DESKTOP_TOKEN", "desk-secret")
+        # 桌面端通常是「有密码 + 有桌面令牌」；探测必须在登录前可用，
+        # 否则 waitReady 会在登录接口上手等待 30s。
+        monkeypatch.setattr(config, "AUTH_ENABLED", True)
+        client = TestClient(api.app)
+        challenge = "a" * 64
+
+        resp = client.get(
+            "/api/auth/desktop-probe",
+            headers={"X-Desktop-Challenge": challenge},
+        )
+
+        assert resp.status_code == 200
+        assert resp.headers["Cache-Control"] == "no-store"
+        assert resp.json()["proof"] == hmac.new(
+            b"desk-secret", challenge.encode(), hashlib.sha256
+        ).hexdigest()
+
+        # 其余 /api/* 仍需登录（带桌面令牌但无 Bearer → 会话过期）
+        denied = client.get(
+            "/api/auth/me", headers={"X-Desktop-Token": "desk-secret"}
+        )
+        assert denied.status_code == 401
+        assert denied.json()["error"]["code"] == "session_expired"
+
+    def test_desktop_probe_rejects_invalid_challenge(self, monkeypatch):
+        monkeypatch.setattr(config, "DESKTOP_TOKEN", "desk-secret")
+        client = TestClient(api.app)
+        resp = client.get(
+            "/api/auth/desktop-probe",
+            headers={"X-Desktop-Challenge": "short"},
+        )
+        assert resp.status_code == 400
+
+    def test_desktop_probe_disabled_without_desktop_token(self, monkeypatch):
+        monkeypatch.setattr(config, "DESKTOP_TOKEN", "")
+        client = TestClient(api.app)
+        resp = client.get(
+            "/api/auth/desktop-probe",
+            headers={"X-Desktop-Challenge": "a" * 64},
+        )
+        assert resp.status_code == 404
+
     def test_required_even_when_password_auth_disabled(self, monkeypatch):
         monkeypatch.setattr(config, "AUTH_ENABLED", False)
         monkeypatch.setattr(config, "DESKTOP_TOKEN", "desk-secret")

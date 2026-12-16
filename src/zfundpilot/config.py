@@ -392,7 +392,9 @@ AUTH_ENABLED = bool(AUTH_PASSWORD_HASH)
 
 # 桌面客户端（Electron）启动 sidecar 时注入的一次性令牌。设置后所有 /api/*
 # 请求必须携带 X-Desktop-Token（OPTIONS 预检除外），用于阻断本机其他进程/
-# 恶意网页对 127.0.0.1 端口的 CSRF / DNS-rebinding 访问。服务器不设置该变量。
+# 恶意网页对 127.0.0.1 端口的 CSRF / DNS-rebinding 访问；/api/auth/desktop-probe
+# 例外：无认证可达，只回 challenge 的 HMAC proof（不接收也不泄露令牌），
+# 因此该令牌必须保持高熵。服务器不设置该变量。
 DESKTOP_TOKEN = os.environ.get("ZFUNDPILOT_DESKTOP_TOKEN", "")
 
 # token 有效期（秒），默认 7 天

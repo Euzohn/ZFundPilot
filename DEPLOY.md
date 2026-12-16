@@ -147,9 +147,12 @@ desktop/release/mac-arm64/ZFundPilot.app/Contents/MacOS/ZFundPilot --smoke
   `ZFUNDPILOT_HOME` 覆盖
 - 首次启动建议在「设置 → 账户与安全」设置访问密码，之后可在「Agent 接入」启用写能力并签发令牌
 - 本地端口固定 `127.0.0.1:17653`（保证 localStorage 中的登录态/偏好不因端口变化丢失）；
-  被非 ZFundPilot 进程占用时回退随机端口
+  被非 ZFundPilot 进程占用时回退随机端口；若被残留的 ZFundPilot 后端占用则直接报错，
+  避免两个后端共享同一数据目录
 - Electron 启动时生成一次性 `X-Desktop-Token` 注入 sidecar，所有 `/api/*` 请求由
   `session.webRequest` 自动带头，阻断恶意网页对本机端口的 CSRF/DNS-rebinding；
+  端口/就绪探测不发送该令牌（残留实例靠无令牌 401 识别，就绪靠
+  `/api/auth/desktop-probe` 的 challenge-response HMAC 校验）；
   `/api/agent/tools/*` 例外（由独立 Agent token 鉴权），MCP 客户端可设置
   `ZFUNDPILOT_BASE_URL=http://127.0.0.1:17653` 连接桌面实例
 - 当前为 ad-hoc 签名、未公证。首次打开：

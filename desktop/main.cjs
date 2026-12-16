@@ -8,7 +8,9 @@ const net = require("node:net")
 const os = require("node:os")
 const path = require("node:path")
 const {
-  probeExisting,
+  desktopProof,
+  isSameOrigin,
+  probeDesktopInstance,
   recordCrash,
   rotateLogIfNeeded,
   shouldFuse,
@@ -20,7 +22,6 @@ const MAX_RESTARTS = 3
 const RESTART_WINDOW_MS = 10 * 60 * 1000
 const MAX_LOG_BYTES = 5 * 1024 * 1024
 const LOG_BACKUPS = 2
-const PROBE_TIMEOUT_MS = 1500
 const SMOKE = process.argv.includes("--smoke")
 
 let mainWindow = null
@@ -92,17 +93,14 @@ function sleep(ms) {
 
 async function choosePort() {
   if (await isPortFree(PREFERRED_PORT)) return PREFERRED_PORT
-  const occupiedBy = await probeExisting(
-    PREFERRED_PORT,
-    desktopToken,
-    PROBE_TIMEOUT_MS,
-  )
-  if (occupiedBy === "zfundpilot") {
+  // 端口被占用时先做无令牌探测：若是残留的 ZFundPilot 桌面实例，
+  // 直接报错而不是再起一个后端共享同一个数据目录（重复定时任务/定投）。
+  if (await probeDesktopInstance(PREFERRED_PORT)) {
     throw new Error(
       `端口 ${PREFERRED_PORT} 已被另一个 ZFundPilot 后端占用。请先退出残留进程再重试。`,
     )
   }
-  return pickRandomFreePort(occupiedBy)
+  return pickRandomFreePort("occupied")
 }
 
 async function pickRandomFreePort(reason = "smoke") {
@@ -117,13 +115,26 @@ async function pickRandomFreePort(reason = "smoke") {
 }
 
 async function waitReady(port, timeoutMs = 30000) {
+  const challenge = crypto.randomBytes(32).toString("hex")
+  const expectedProof = desktopProof(challenge, desktopToken)
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
     try {
-      const response = await fetch(`http://127.0.0.1:${port}/api/auth/status`, {
-        headers: { "X-Desktop-Token": desktopToken },
+      const response = await fetch(`http://127.0.0.1:${port}/api/auth/desktop-probe`, {
+        headers: { "X-Desktop-Challenge": challenge },
+        redirect: "error",
       })
-      if (response.ok) return true
+      if (response.ok) {
+        const body = await response.json().catch(() => ({}))
+        if (typeof body?.proof === "string"
+            && body.proof.length === expectedProof.length
+            && crypto.timingSafeEqual(
+              Buffer.from(body.proof),
+              Buffer.from(expectedProof),
+            )) {
+          return true
+        }
+      }
     } catch {
       // sidecar 尚未就绪
     }
@@ -248,7 +259,15 @@ function createWindow(port) {
     return { action: "deny" }
   })
   mainWindow.webContents.on("will-navigate", (event, url) => {
-    if (!url.startsWith(`http://127.0.0.1:${port}`)) {
+    if (!isSameOrigin(url, `http://127.0.0.1:${port}`)) {
+      event.preventDefault()
+      if (url.startsWith("http://") || url.startsWith("https://")) {
+        shell.openExternal(url)
+      }
+    }
+  })
+  mainWindow.webContents.on("will-redirect", (event, url) => {
+    if (!isSameOrigin(url, `http://127.0.0.1:${port}`)) {
       event.preventDefault()
       if (url.startsWith("http://") || url.startsWith("https://")) {
         shell.openExternal(url)

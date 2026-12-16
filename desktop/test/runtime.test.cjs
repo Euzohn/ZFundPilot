@@ -7,8 +7,10 @@ const path = require("node:path")
 const test = require("node:test")
 
 const {
+  desktopProof,
+  isSameOrigin,
+  probeDesktopInstance,
   pruneCrashTimestamps,
-  probeExisting,
   recordCrash,
   rotateLogIfNeeded,
   shouldFuse,
@@ -62,22 +64,60 @@ test("日志未达到阈值时保持原文件", () => {
   }
 })
 
-test("probeExisting 识别桌面令牌 401", async () => {
-  const fakeFetch = async () => ({
-    status: 401,
-    json: async () => ({ error: { code: "desktop_token_required" } }),
-  })
-  assert.equal(await probeExisting(17653, "token", 100, fakeFetch), "zfundpilot")
+test("desktopProof 使用 challenge 与令牌生成稳定 HMAC", () => {
+  const challenge = "a".repeat(64)
+  const proof = desktopProof(challenge, "desktop-token")
+  assert.equal(
+    proof,
+    "9004903ff7258f74b1335bb4b3fcad6014b9cb018f569a716296b615cbf14ed8",
+  )
+  assert.notEqual(proof, desktopProof("b".repeat(64), "desktop-token"))
 })
 
-test("probeExisting 对超时返回 timeout", async () => {
-  let signal
-  const fakeFetch = async (_url, options) => {
-    signal = options.signal
+test("isSameOrigin 拒绝 userinfo 与端口前缀绕过", () => {
+  const origin = "http://127.0.0.1:17653"
+  assert.equal(isSameOrigin(`${origin}/overview`, origin), true)
+  assert.equal(isSameOrigin(`${origin}/overview?tab=1#top`, origin), true)
+  assert.equal(
+    isSameOrigin("http://127.0.0.1:17653@evil.example/", origin),
+    false,
+  )
+  assert.equal(isSameOrigin("http://127.0.0.1:17653.evil.example/", origin), false)
+  assert.equal(isSameOrigin("http://127.0.0.1:17654/", origin), false)
+  assert.equal(isSameOrigin("https://evil.example/", origin), false)
+  assert.equal(isSameOrigin("about:blank", origin), false)
+})
+
+test("probeDesktopInstance 只发状态探测、不携带令牌", async () => {
+  let seen = null
+  const fakeFetch = async (url, options) => {
+    seen = { url, options }
+    return {
+      status: 401,
+      json: async () => ({ error: { code: "desktop_token_required" } }),
+    }
+  }
+
+  assert.equal(await probeDesktopInstance(17653, 100, fakeFetch), true)
+  assert.equal(seen.url, "http://127.0.0.1:17653/api/auth/status")
+  assert.equal(seen.options.headers, undefined)
+  assert.equal(seen.options.redirect, "error")
+})
+
+test("probeDesktopInstance 对其他服务、密码登录态与超时返回 false", async () => {
+  const otherService = async () => ({ status: 200, json: async () => ({}) })
+  assert.equal(await probeDesktopInstance(17653, 100, otherService), false)
+
+  const passwordOnly = async () => ({
+    status: 401,
+    json: async () => ({ error: { code: "session_expired" } }),
+  })
+  assert.equal(await probeDesktopInstance(17653, 100, passwordOnly), false)
+
+  const timeout = async () => {
     const error = new Error("timed out")
     error.name = "TimeoutError"
     throw error
   }
-  assert.equal(await probeExisting(17653, "token", 100, fakeFetch), "timeout")
-  assert.ok(signal)
+  assert.equal(await probeDesktopInstance(17653, 100, timeout), false)
 })

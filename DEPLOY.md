@@ -203,6 +203,20 @@ sudo systemctl daemon-reload && sudo systemctl restart docker
 > - 在能出网的机器上 `docker pull` 后用 `docker save | gzip` / `docker load` 导入（digest 不变）；
 > - 给 Docker daemon 配代理（`/etc/systemd/system/docker.service.d/http-proxy.conf`）；
 > - 自建 pull-through cache 并改写 `FROM` 的仓库地址（改地址后需重新固定 digest）。
+>
+> 依赖安装同理：pip/npm 默认走官方源，国内直连只有几十 kB/s（实测 pip 层约 30 分钟）。
+> 在 `.env` 里取消注释 `PIP_INDEX_URL` / `NPM_REGISTRY`（`docker-compose.yml` 会作为
+> build-arg 传入），或手工指定：
+>
+> ```bash
+> docker compose build \
+>   --build-arg PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/ \
+>   --build-arg NPM_REGISTRY=https://registry.npmmirror.com
+> ```
+>
+> 换 npm 镜像不影响校验（lockfile 的 `integrity` 会逐个核对）；pip 侧仍是「版本固定 + TLS」。
+> 镜像加速只影响构建，运行时不需要这些变量。pip/npm 层使用 BuildKit cache mount，
+> 需要 Docker 23+（`docker compose` v2 默认开启），失败重试不必重新下载。
 
 ### 3.2 克隆 + 配置密码
 
@@ -239,9 +253,9 @@ docker compose up -d --build
 容器会自动重启（`restart: always`），服务器重启后无需手动干预。
 
 > Dockerfile 只保留 apt 的阿里云 Debian 源（HTTPS；包完整性仍由 Debian `InRelease` 签名校验）；
-> pip 与 npm 均走官方源（PyPI / `registry.npmjs.org`），版本由 `requirements.txt` 与
-> lockfile 固定，不再依赖第三方镜像。基础镜像来自 `public.ecr.aws` 且按 digest 固定，
-> 国内拉取注意事项见 §3.1。
+> pip 与 npm 默认走官方源（PyPI / `registry.npmjs.org`），版本由 `requirements.txt` 与
+> lockfile 固定；国内构建请在 `.env` 设置 `PIP_INDEX_URL` / `NPM_REGISTRY` 加速（见 §3.1）。
+> 基础镜像来自 `public.ecr.aws` 且按 digest 固定，国内拉取注意事项同样见 §3.1。
 > Dockerfile 已内置 `TZ=Asia/Shanghai` + `tzdata`，定时任务和 `datetime.now()` 使用正确时区，无需额外配置。
 
 #### 从旧版（root 运行镜像）升级：一次性数据目录迁移

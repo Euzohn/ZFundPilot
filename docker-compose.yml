@@ -1,6 +1,11 @@
 services:
   zfundpilot:
-    build: .
+    build:
+      context: .
+      # 构建期依赖源（只影响 docker build，不影响运行时）；国内可在 .env 填镜像加速
+      args:
+        NPM_REGISTRY: ${NPM_REGISTRY:-}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-}
     container_name: ${CONTAINER_NAME:-zfundpilot}
     restart: always
     # 容器内以非 root 运行（镜像内置 USER zfundpilot / UID 1000）。

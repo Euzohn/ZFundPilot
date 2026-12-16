@@ -5,7 +5,11 @@
 FROM public.ecr.aws/docker/library/node:22-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS frontend-build
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
-RUN npm ci
+# 依赖源默认官方；国内网络可传 --build-arg NPM_REGISTRY=https://registry.npmmirror.com 加速。
+# 换镜像不会降低校验强度：package-lock.json 里每个包都有 integrity(sha512)。
+ARG NPM_REGISTRY=
+RUN --mount=type=cache,target=/root/.npm \
+    if [ -n "$NPM_REGISTRY" ]; then npm ci --registry="$NPM_REGISTRY"; else npm ci; fi
 COPY frontend/ ./
 RUN npm run build
 
@@ -28,10 +32,18 @@ RUN sed -i \
     ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && \
     rm -rf /var/lib/apt/lists/*
 
-# 安装后端依赖（使用官方 PyPI，保留 TLS 证书校验）
+# 安装后端依赖（默认官方 PyPI，保留 TLS 证书校验）
+# 国内网络可传 --build-arg PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/ 加速。
+# pip/npm 缓存挂到 BuildKit 层缓存（不进镜像），安装失败重试不必重新下载。
 # requirements.txt 与源码分离，依赖不变时 pip install 层缓存命中
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+ARG PIP_INDEX_URL=
+RUN --mount=type=cache,target=/root/.cache/pip \
+    if [ -n "$PIP_INDEX_URL" ]; then \
+        pip install --index-url "$PIP_INDEX_URL" -r requirements.txt; \
+    else \
+        pip install -r requirements.txt; \
+    fi
 
 # 拷贝源码
 COPY src/ src/

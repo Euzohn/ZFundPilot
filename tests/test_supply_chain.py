@@ -31,6 +31,10 @@ def test_dockerfile_uses_immutable_base_images_and_verified_package_sources():
     for image in images:
         assert re.search(r"@sha256:[0-9a-f]{64}$", image), image
 
+    # 依赖源必须可配置（默认官方，国内用 build-arg 加速），不允许硬编码第三方源
+    for arg in ("PIP_INDEX_URL", "NPM_REGISTRY"):
+        assert re.search(rf"^ARG {arg}=$", dockerfile, flags=re.MULTILINE), arg
+
 
 def test_github_actions_are_pinned_to_commit_shas():
     assert WORKFLOW_DIR.is_dir()

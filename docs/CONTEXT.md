@@ -537,7 +537,7 @@ cd frontend && npx tsc --noEmit   # 前端类型检查
   ```
 - 依赖 `.gitignore` 的覆盖：`data/`（含 `*.db`、`auth.json`、`ai_config.json`、备份 ZIP、日志与 `secret.key`）以及 `.env`、`tmp/`、`dist/`、`build/` 都已忽略；新增数据文件或配置样例时用占位符，不要提交真实值
 - **万一误提交**：先轮换/吊销（换密码、重签 Agent token、换 AI Key），再清理历史；只回滚 commit 不等于止损
-- 已知会命中正则的**合法假值**（确认不是真实数据即可放行）：`api._DUMMY_PASSWORD_HASH`（用户名枚举计时均衡用的随机 bcrypt 哈希）、`tests/test_crypto.py` 的 `sk-old-plaintext-key`（旧版明文兼容用例）、`zfag_whatever` / `zfag_xxxxxxxx`（测试与文档占位）。新增这类常量时要能说明来源，且不得由真实密码 / 真实 token / 真实用户数据派生
+- 已知会命中正则的**合法假值**（确认不是真实数据即可放行）：`api._DUMMY_PASSWORD_HASH`（用户名枚举计时均衡用的随机 bcrypt 哈希）、`tests/test_crypto.py` 的 `sk-old-plaintext-key`（旧版明文兼容用例）、`tests/test_config.py` 的 `$2b$00$corrupted`（损坏哈希校验用例）、`zfag_whatever` / `zfag_xxxxxxxx`（测试与文档占位）。新增这类常量时要能说明来源，且不得由真实密码 / 真实 token / 真实用户数据派生。自检脚本 `scripts/check-secrets.sh` 内置同一份白名单，确认新的假值后可同步加入 `ALLOW`
 
 ### 文档更新规则
 

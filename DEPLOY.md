@@ -75,6 +75,8 @@ uvicorn zfundpilot.api:app --host 0.0.0.0 --port 8000
 
 > 启动时如果检测到 `frontend/dist/` 存在，会自动挂载为静态文件服务。前端使用 History 路由，FastAPI 会对 `/overview`、`/fund/:code` 等未命中静态文件的 HTML 导航请求回退到 `index.html`，因此直接打开或刷新子路径不会 404；缺失的静态资源与 `/api/*` 路径仍返回真实 404。旧版 `/#/overview` 书签会在前端启动时自动改写为 `/overview`，无需手动处理。
 
+> 除 `/docs`、`/redoc`、`/docs/oauth2-redirect` 外，所有响应带 CSP（`script-src 'self'` 等）、`X-Frame-Options: DENY`、`nosniff`、`Referrer-Policy: no-referrer` 与 `Permissions-Policy`；`/api/*` 额外 `Cache-Control: no-store`。`script-src 'self'` 要求页面不内联脚本：首屏主题预置已外置为 `frontend/public/theme-init.js`（构建后位于 `dist/theme-init.js`），自定义前端时不要往 `index.html` 加内联 `<script>`。Swagger UI/ReDoc 依赖 CDN 与内联启动脚本，因此上述文档页豁免 CSP，其余安全头照常下发。HSTS 仅对 HTTPS 请求下发，反向代理终止 TLS 时的配置见 §3.8。
+
 ### 2.3 后台运行（macOS / Linux）
 
 ```bash
@@ -329,6 +331,8 @@ server {
 ```
 
 > ⚠️ 如果公网直接暴露 uvicorn 端口（无反代），**不要设置** `ZFUNDPILOT_TRUSTED_PROXIES`，否则客户端可伪造 X-Forwarded-For 头绕过登录限流。
+
+> HSTS 说明：应用只在请求为 HTTPS 时下发 `Strict-Transport-Security`。反向代理终止 TLS 时 ASGI 看到的仍是 HTTP，因此需要让代理转发 `X-Forwarded-Proto`（上面的 Nginx 配置已包含），并且直连方命中 `ZFUNDPILOT_TRUSTED_PROXIES`（如 `127.0.0.1/32`，Caddy/Nginx 与 uvicorn 同机时）才会采信该头；未配置时只是不下发 HSTS，不会误判为安全连接。直连客户端伪造该头会被忽略。
 
 ### 3.9 多实例部署（多人独立使用）
 

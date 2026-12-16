@@ -206,7 +206,8 @@ ZFundPilot/
 - Agent token 临期提示: 设置页令牌列表在 `expires_at` 未来 7 天内显示「即将过期」徽章（前端本地判断，不影响后端鉴权与过期语义）
 - 启动: `@app.lifespan` → `db.init_db()` + T+1 历史修复（一次性）+ `scheduler.init_scheduler()`；把遗留刷新任务标为 `interrupted`，并把过期提案标为 `expired`。`ZFUNDPILOT_DISABLE_SCHEDULER=1` 时跳过调度器（桌面/CI 冒烟用）
 - 关闭: lifespan 退出 → `scheduler.shutdown_scheduler()`
-- 静态文件: 生产模式挂载 `frontend/dist/` 到 `/`；`_SpaStaticFiles` 对未命中且接受 HTML 的导航请求回退 `index.html`（History 路由直接打开/刷新），`/api/*` 与缺失 JS/CSS 不进入回退
+- 静态文件: 生产模式挂载 `frontend/dist/` 到 `/`；`_SpaStaticFiles` 对未命中且接受 HTML 的导航请求回退 `index.html`（History 路由直接打开/刷新），`/api/*` 与缺失 JS/CSS 不进入回退。首屏主题/涨跌配色预置脚本为 `frontend/public/theme-init.js`（Vite 构建复制进 `dist/`），`index.html` 不再含内联脚本——CSP `script-src 'self'` 的前提
+- 安全响应头: `security_headers_middleware`（CORS 内侧、鉴权外侧，401/403/429 也带全套头）为 API 与 SPA 加 CSP（`default-src 'self'`/`script-src 'self'`/`frame-ancestors 'none'` 等）、`X-Frame-Options: DENY`、`nosniff`、`Referrer-Policy: no-referrer`、`Permissions-Policy`；`/api/*` 强制 `Cache-Control: no-store`，静态资源与 SPA 文档保留正常缓存。HSTS 仅在 HTTPS 下发；反向代理终止 TLS 时仅当直连方命中 `ZFUNDPILOT_TRUSTED_PROXIES` 才采信 `X-Forwarded-Proto`（防直连伪造）。`/docs`、`/redoc`、`/docs/oauth2-redirect` 豁免 CSP（Swagger UI/ReDoc 依赖 jsdelivr、Google Fonts 与内联启动脚本），其余安全头照发
 - 桌面模式: `ZFUNDPILOT_DESKTOP_TOKEN` 存在时所有 `/api/*`（OPTIONS 除外）必须带 `X-Desktop-Token`，阻断 localhost CSRF/DNS-rebinding；`/api/auth/desktop-probe` 例外——无认证可达，只返回 `X-Desktop-Challenge` 的 HMAC proof（不接收也不泄露令牌，带 `Cache-Control: no-store`，因此桌面令牌必须保持高熵），就绪检测与残留实例探测都不再发送明文令牌（后者靠无令牌 401 `desktop_token_required` 识别）；`/api/agent/tools/*` 例外，改由独立 Agent token（`agent_auth_middleware` + scope）鉴权，便于 MCP 等客户端直连桌面实例。Electron 由 `session.webRequest` 自动注入。`ZFUNDPILOT_FRONTEND_DIST` 可覆盖静态目录；冻结模式默认 `sys._MEIPASS/frontend/dist`
 - i18n 序列化: `/api/risk` flags 和 `/api/rebalance` advice 输出 `code`+`params`，前端 `backendLabels.ts` 按 code 翻译
 - 自选列表: `POST/GET/DELETE /api/watchlist`，加入时自动获取基金 meta 并 upsert 到 `funds` 表；写操作下沉到 `watchlist_service`，网页与 Agent 共用幂等/revision/审计
@@ -657,6 +658,7 @@ cd frontend && npx tsc --noEmit   # 前端类型检查
 - security: 运行时依赖安全升级——`python-multipart 0.0.22 → 0.0.34`、`cryptography 46.0.4 → 51.0.1`，`pyproject.toml` 最低版本同步；`pip-audit -r requirements.txt` 无已知漏洞，后端全量 1924 例通过
 - security: 数据目录权限加固（POSIX）——启动时自动将 `data/` 收紧为 `0700`、其中文件收紧为 `0600`、`data/backups/` 为 `0700`；首次建库在 `get_connection()` 建连后立即收紧 db，WAL/SHM 继承该权限位（原 `init_db` 末尾对 WAL/SHM 的 chmod 因文件已被 SQLite 删除而失效，已移除）；Windows 保持 ACL，Docker 镜像内 `data/` 同步 `chmod 700`，新增 7 例回归（含符号链接不跟随、首启 WAL/SHM 0600、chmod 失败不中断启动）
 - security: 桌面安全边界加固——端口探测与就绪检测不再发送 `X-Desktop-Token`：残留实例用无令牌探测（`/api/auth/status` 401 `desktop_token_required`）识别并沿用原报错，避免双后端共享数据目录；就绪检测改为 `/api/auth/desktop-probe` 的 challenge-response HMAC（只回 proof、`Cache-Control: no-store`、Electron 侧长度校验 + `timingSafeEqual`）；`will-navigate`/`will-redirect` 改严格 origin 比较（阻止 userinfo/端口前缀绕过）；新增桌面探测与同源回归（Node 8 例），后端全量 1930 例通过
+- security: 浏览器安全响应头——新增 `security_headers_middleware` 为 API 与 SPA 统一加 CSP（`script-src 'self'` 等）、`X-Frame-Options: DENY`、`nosniff`、`Referrer-Policy: no-referrer`、`Permissions-Policy`；`/api/*` 强制 `no-store`，静态资源/SPA 不加。HSTS 仅 HTTPS 下发，反代场景只信任 `ZFUNDPILOT_TRUSTED_PROXIES` 来源的 `X-Forwarded-Proto`。`/docs`、`/redoc`、`/docs/oauth2-redirect` 豁免 CSP 以免 Swagger/ReDoc 白屏。首屏主题脚本外置为 `frontend/public/theme-init.js`（满足 `script-src 'self'`，index.html 不再有内联脚本）；新增后端 7 例安全头回归、前端「无内联脚本」断言，后端全量 1937 例、前端 colorTheme 15 例通过
 
 ### [0.31.0] - 2026-12-06
 

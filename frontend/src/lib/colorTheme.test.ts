@@ -83,15 +83,26 @@ describe("applyColorTheme", () => {
 
 describe("index.html 首屏预置脚本", () => {
   const html = readFileSync(resolve(__dirname, "../../index.html"), "utf-8")
-  const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1]
+  const script = readFileSync(
+    resolve(__dirname, "../../public/theme-init.js"),
+    "utf-8",
+  )
 
   beforeEach(() => {
     document.documentElement.className = ""
   })
 
-  it("内联脚本读取 zfundpilot_color_theme", () => {
-    expect(script).toBeTruthy()
+  it("index.html 通过外链加载首屏脚本", () => {
+    expect(html).toContain('src="/theme-init.js"')
     expect(script).toContain("zfundpilot_color_theme")
+  })
+
+  it("CSP 前提：index.html 不包含内联脚本", () => {
+    const scriptTags = html.match(/<script\b[^>]*>/g) ?? []
+    expect(scriptTags.length).toBeGreaterThan(0)
+    for (const tag of scriptTags) {
+      expect(tag).toContain("src=")
+    }
   })
 
   it("china 在首屏前加 color-theme-cn 类", () => {

@@ -1404,6 +1404,74 @@ async def request_id_middleware(request: Request, call_next):
     return response
 
 
+_CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; "
+    "base-uri 'self'; "
+    "object-src 'none'; "
+    "frame-ancestors 'none'; "
+    "form-action 'self'; "
+    "script-src 'self'; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob:; "
+    "font-src 'self' data:; "
+    "connect-src 'self'; "
+    "media-src 'self'; "
+    "worker-src 'self' blob:; "
+    "manifest-src 'self'"
+)
+
+# Swagger UI / ReDoc 依赖 jsdelivr 与 Google Fonts，且自带内联启动脚本，
+# 会被上面的 CSP 拦成白屏。这些页面只展示 OpenAPI 结构、不渲染用户数据，
+# 因此豁免 CSP（其余安全头照常下发），保留自托管实例的 API 自查能力。
+_CSP_EXEMPT_PATHS = frozenset({"/docs", "/redoc", "/docs/oauth2-redirect"})
+
+
+def _is_https_request(request: Request) -> bool:
+    """判断原始请求是否为 HTTPS（含受信任反向代理的 ``X-Forwarded-Proto``）。
+
+    HSTS 只能通过 HTTPS 下发。反向代理终止 TLS 时 ASGI 的 scheme 仍是
+    ``http``；只有直连方命中 ``TRUSTED_PROXIES`` 时才采信转发头，避免任意
+    客户端伪造 ``X-Forwarded-Proto: https`` 就触发 HSTS。
+    """
+    if request.url.scheme == "https":
+        return True
+    client_host = request.client.host if request.client else ""
+    try:
+        addr = ipaddress.ip_address(client_host)
+    except ValueError:
+        return False
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        addr = addr.ipv4_mapped
+    if not any(addr in net for net in config.TRUSTED_PROXIES):
+        return False
+    # 首个值是客户端到最外层代理的原始协议；后续值由各层代理追加。
+    forwarded = request.headers.get("x-forwarded-proto", "")
+    return forwarded.split(",", 1)[0].strip().lower() == "https"
+
+
+@app.middleware("http")
+async def security_headers_middleware(request: Request, call_next):
+    """为 API 与 SPA 响应统一增加浏览器安全边界。"""
+    response = await call_next(request)
+    # 去尾斜杠后匹配，``/docs/`` 与 ``/docs`` 同等豁免。
+    path = request.url.path.rstrip("/") or "/"
+    if path not in _CSP_EXEMPT_PATHS:
+        response.headers["Content-Security-Policy"] = _CONTENT_SECURITY_POLICY
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Permissions-Policy"] = (
+        "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
+    )
+    # API 可能返回持仓、交易、令牌状态等敏感数据，禁止浏览器与中间缓存落盘。
+    if path == "/api" or path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    # 仅对 HTTPS 请求启用 HSTS；loopback/HTTP 开发环境不能强制升级。
+    if _is_https_request(request):
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
+    return response
+
+
 # CORS 必须最后注册（最外层）：Starlette 后注册的中间件包在外面。
 # 此前 CORS 在 auth/agent 中间件内层，鉴权/限流直接返回的 401/403/429
 # 不带 CORS 头，浏览器跨域时前端只能看到 CORS 错误而非真实状态码；

@@ -5,7 +5,7 @@
 
 akshare==1.20.61
 pandas==2.2.3
-numpy==2.1.1
+numpy==2.4.6
 fastapi==0.139.0
 python-multipart==0.0.34
 uvicorn[standard]==0.40.0

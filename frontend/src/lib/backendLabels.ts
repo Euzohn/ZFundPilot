@@ -313,6 +313,8 @@ export const BACKEND_ERRORS: Record<string, Bilingual> = {
   "用户名至少 2 位": { zh: "用户名至少 2 位", en: "Username must be at least 2 characters" },
   "图片大小不能超过 10MB": { zh: "图片大小不能超过 10MB", en: "Image size must not exceed 10MB" },
   "图片为空": { zh: "图片为空", en: "Empty image" },
+  "图片无法识别，仅支持 PNG/JPEG/WebP 截图": { zh: "图片无法识别，仅支持 PNG/JPEG/WebP 截图", en: "Unrecognized image. Only PNG/JPEG/WebP screenshots are supported" },
+  "图片像素过大，请压缩后重试": { zh: "图片像素过大，请压缩后重试", en: "Image resolution is too large. Please compress it and try again" },
   "交易信息不完整": { zh: "交易信息不完整", en: "Transaction info is incomplete" },
   "转出基金和转入基金不能相同": { zh: "转出基金和转入基金不能相同", en: "From-fund and to-fund must be different" },
   "转出信息不完整（需要份额）": { zh: "转出信息不完整（需要份额）", en: "From-side info incomplete (shares required)" },

@@ -80,7 +80,7 @@ ZFundPilot/
 │   ├── nav_update_state.py  # 净值更新共享状态+锁+阶段(phase)字段（api.py/scheduler.py 共用，避免循环导入）
 │   ├── notification_service.py # 统一站内提醒中心（P3 Phase 2）：best-effort 写入编排（独立事务/不上抛），6 类事件源 + 状态联动 + 数据健康每日评估
 │   ├── scheduler.py         # APScheduler 定时净值更新 + 定投执行 + 分红检测 + 止盈止损检查 + 基准指数/宏观水位持久化
-│   ├── ai.py                # AI 投顾（OpenAI 兼容 API + 联网搜索）+ 视觉模型截图解析（parse_screenshot + resolve_fund_code 名称→代码后处理）
+│   ├── ai.py                # AI 投顾（OpenAI 兼容 API + 联网搜索）+ 视觉模型截图解析（parse_screenshot + resolve_fund_code 名称→代码后处理；截图仅收 PNG/JPEG/WebP、40MP 上限）
 │   └── data_io.py           # CSV 导入/导出（全量备份由 backup_service.py 提供）
 ├── frontend/src/            # React 前端
 │   ├── App.tsx              # 路由（/ → Home 独立页，其余在 Layout 内）
@@ -630,6 +630,8 @@ cd frontend && npx tsc --noEmit   # 前端类型检查
 - fix: 设置页无密码时仍显示账户与 Agent 页签，新增 `POST /api/auth/setup` 首设密码并自动登录（后端 5 例、前端 2 例）
 - style: 首页桌面端单屏自适应（压缩 hero/快捷入口/数据健康间距与字号，剩余空间上下均分；1440×900、1280×800 实测无滚动，移动端保留滚动）
 - fix: 桌面运行时加固（端口探测 1.5s 超时、sidecar 10 分钟崩溃滚动窗口、日志 5MB×2 轮转、macOS Template 托盘图标；Node 测试 6 例）
+- fix: 基金筛选请求稳定性——基金池过期时先返回本地缓存并在后台单线程刷新（`_UNIVERSE_REFRESH_LOCK` 去重、`config._atomic_write` 原子落盘），网页指标增强改走 `enrich_page_metrics()` 的 2 并发闸门、额度已满立即降级为基础列表，前端用 `AbortController` 取消上一轮筛选并在断连时显示本地化文案；顺带修复 `test_index_classify` 对已失效 `_enrich_with_metrics` 的空补丁（该用例此前会真实联网），新增基金池缓存回归 3 例
+- security: 截图上传输入边界加固（Pillow 10.4.0 → 13.0.0）——`_compress_image()` 只接受 PNG/JPEG/WebP 白名单格式、像素上限 40MP（模块加载时同步收紧 `Image.MAX_IMAGE_PIXELS`）、解压炸弹 warning 提升为异常，先 `verify()` 再解码，损坏/截断/非图片/超限一律在调用视觉模型前拒绝并返回明确文案；`pyproject.toml` 提为 `Pillow>=13.0.0`、`requirements.txt` 固定 `Pillow==13.0.0`，新增 4 例回归（WebP 放行、格式白名单、像素超限、损坏图片不调用上游）
 
 ### [0.31.0] - 2026-12-06
 

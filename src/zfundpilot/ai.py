@@ -10,12 +10,15 @@ import base64
 import json
 import logging
 import re
+import warnings
 from collections.abc import AsyncGenerator
 from datetime import datetime, timedelta
+from io import BytesIO
 from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
+from PIL import Image, UnidentifiedImageError
 
 from . import ak_compat, analysis, config, db, fetch_macro, health, rebalance, risk
 
@@ -599,6 +602,18 @@ async def chat_stream(
 # 1x1 红点 PNG，用于测试视觉模型是否支持图片输入
 _TEST_PNG_B64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg=="
 
+# 截图上传是外部输入边界：限制像素总量并只接受常用位图格式，避免把
+# 超大头信息或冷门解码器直接交给 Pillow。40MP 足够覆盖手机/桌面截图。
+_MAX_IMAGE_PIXELS = 40_000_000
+_ALLOWED_IMAGE_FORMATS = ("PNG", "JPEG", "WEBP")
+# 模块加载时就收紧 Pillow 的全局解压炸弹阈值（默认约 89MP），
+# 让所有走 PIL 的路径共用同一上限，而不只是截图解析这一条。
+Image.MAX_IMAGE_PIXELS = _MAX_IMAGE_PIXELS
+
+
+class _ImageValidationError(ValueError):
+    """截图不是受支持的位图，或像素总量超过安全上限。"""
+
 
 def _build_screenshot_prompt(mode: str, channel_hint: str = "", user_hint: str = "") -> str:
     """根据模式构建视觉解析提示词。布局无关，适用于支付宝/理财通/天天基金/银行 app 截图。"""
@@ -701,29 +716,45 @@ def _resolve_codes(items: list[dict]) -> list[dict]:
 def _compress_image(image_bytes: bytes, max_size: int = 1280, quality: int = 85) -> tuple[bytes, str]:
     """缩放图片到最长边 max_size 并转为 JPEG，减少视觉模型 token 消耗。
 
-    返回 (compressed_bytes, mime)。
-    缩放失败（非图片/解码错误）时原样返回，mime 用通用 image/jpeg。
+    返回 (compressed_bytes, mime)。仅接受 PNG/JPEG/WebP 且像素不超过
+    `_MAX_IMAGE_PIXELS`；非图片、损坏图片、超限图片或不受支持的格式
+    一律拒绝，不把原始字节继续传给上游视觉模型。
     """
     try:
-        from io import BytesIO
+        # 超过阈值时 Pillow 只发 DecompressionBombWarning；这里提升为异常，
+        # 与下面的显式尺寸检查一起拒绝。
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(BytesIO(image_bytes), formats=_ALLOWED_IMAGE_FORMATS) as probe:
+                # formats 过滤后，不在白名单的格式通常已抛 UnidentifiedImageError，
+                # 这里保留为兜底（也防 Pillow 未来放宽 formats 语义）。
+                image_format = (probe.format or "").upper()
+                if image_format not in _ALLOWED_IMAGE_FORMATS:
+                    raise _ImageValidationError("图片格式不受支持，仅支持 PNG/JPEG/WebP 截图")
+                width, height = probe.size
+                if width <= 0 or height <= 0 or width * height > _MAX_IMAGE_PIXELS:
+                    raise _ImageValidationError("图片像素过大，请压缩后重试")
+                # 先做完整性校验，再重新打开并真正解码，避免损坏文件进入缩放。
+                probe.verify()
 
-        from PIL import Image
-
-        img = Image.open(BytesIO(image_bytes))
-        # RGBA → RGB（JPEG 不支持透明通道）
-        if img.mode in ("RGBA", "P"):
-            img = img.convert("RGB")
-        # 缩放：最长边不超过 max_size
-        w, h = img.size
-        if max(w, h) > max_size:
-            scale = max_size / max(w, h)
-            img = img.resize((int(w * scale), int(h * scale)), Image.LANCZOS)
-        buf = BytesIO()
-        img.save(buf, format="JPEG", quality=quality)
-        return buf.getvalue(), "image/jpeg"
-    except Exception:
-        logger.debug("图片缩放失败，使用原图", exc_info=True)
-        return image_bytes, "image/jpeg"
+            with Image.open(BytesIO(image_bytes), formats=_ALLOWED_IMAGE_FORMATS) as img:
+                img.load()
+                # JPEG 不支持透明通道；统一转换为 RGB。
+                if img.mode not in ("RGB", "L"):
+                    img = img.convert("RGB")
+                if max(img.size) > max_size:
+                    img.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
+                buf = BytesIO()
+                img.save(buf, format="JPEG", quality=quality)
+                return buf.getvalue(), "image/jpeg"
+    except _ImageValidationError:
+        raise
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning, MemoryError) as exc:
+        logger.debug("图片像素超出上限，已拒绝上传", exc_info=True)
+        raise _ImageValidationError("图片像素过大，请压缩后重试") from exc
+    except (UnidentifiedImageError, OSError, SyntaxError, ValueError, Warning) as exc:
+        logger.debug("图片校验失败，已拒绝上传", exc_info=True)
+        raise _ImageValidationError("图片无法识别，仅支持 PNG/JPEG/WebP 截图") from exc
 
 
 def parse_screenshot(image_bytes: bytes, mode: str, channel_hint: str = "", content_type: str = "", user_hint: str = "") -> dict:
@@ -738,8 +769,12 @@ def parse_screenshot(image_bytes: bytes, mode: str, channel_hint: str = "", cont
     if not config.AI_VISION_BASE_URL or not config.AI_VISION_API_KEY or not config.AI_VISION_MODEL:
         return {"ok": False, "items": [], "error": "视觉模型未配置，请先到设置页面配置。"}
 
+    try:
+        compressed, mime = _compress_image(image_bytes)
+    except _ImageValidationError as exc:
+        return {"ok": False, "items": [], "error": str(exc)}
+
     prompt = _build_screenshot_prompt(mode, channel_hint, user_hint)
-    compressed, mime = _compress_image(image_bytes)
     data_url = f"data:{mime};base64," + base64.b64encode(compressed).decode("ascii")
 
     url = f"{config.AI_VISION_BASE_URL.rstrip('/')}/chat/completions"

@@ -23,6 +23,9 @@
 - 桌面端最低系统版本对齐 Electron 45（macOS 13 Ventura+），更新 macOS 15 Gatekeeper「隐私与安全性 → 仍要打开」指引；Electron 主进程尊重 `ZFUNDPILOT_HOME`；CI/构建脚本先装 `requirements.txt` 再装 desktop extra、前端缺依赖自动 `npm ci`；Release 流程兼容 tag 触发生成的 draft
 - 首页桌面端单屏自适应：压缩 hero/快捷入口/数据健康的纵向间距与字号，剩余视口空间自动在内容块上下均分（垂直居中）；`1440×900`、`1280×800` 实测 `scrollHeight == innerHeight`，footer 完整可见且无底部大空白；移动端保持原有自然滚动。纯前端调整，无依赖变更
 
+### Security
+- 截图上传输入边界加固（Pillow 10.4.0 → 13.0.0）：`_compress_image()` 不再把无法解析的字节原样交给上游视觉模型，改为只接受 PNG/JPEG/WebP（`Image.open(..., formats=...)` 白名单，GIF/BMP/TIFF/HEIC 等冷门解码器不参与），像素总量上限 40MP（模块加载时同步收紧 `Image.MAX_IMAGE_PIXELS`，默认约 89MP），解压炸弹 warning 提升为异常；先 `verify()` 完整性校验再重新打开解码，损坏/截断/非图片一律拒绝并返回「图片无法识别，仅支持 PNG/JPEG/WebP 截图」或「图片像素过大，请压缩后重试」，请求在到达视觉模型前即终止。`pyproject.toml` 提为 `Pillow>=13.0.0`，`requirements.txt` 固定 `Pillow==13.0.0`；前端 `backendLabels` 补充「无法识别」「像素过大」两条错误的中英文映射（英文界面不再回显中文），新增 WebP 放行、格式白名单拒绝、像素超限拒绝与「损坏图片不调用上游」4 例回归（`test_vision.py` 47 例），已在 Pillow 12/13 双版本验证
+
 ## [0.31.0] - 2026-12-06
 
 ### Changed

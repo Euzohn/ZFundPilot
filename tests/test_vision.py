@@ -1,7 +1,25 @@
 """视觉解析测试：名称→代码解析、JSON 提取、代码后处理、截图解析流程。"""
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from zfundpilot import ai, fund_filter
+
+
+def _image_bytes(fmt: str = "PNG", w: int = 100, h: int = 100, mode: str = "RGB") -> bytes:
+    from io import BytesIO
+
+    from PIL import Image
+
+    color = (255, 0, 0) if mode == "RGB" else 128
+    img = Image.new(mode, (w, h), color=color)
+    buf = BytesIO()
+    img.save(buf, format=fmt)
+    return buf.getvalue()
+
+
+def _png_bytes(w: int = 100, h: int = 100) -> bytes:
+    return _image_bytes("PNG", w, h)
 
 # ---------------------------------------------------------------------------
 # resolve_fund_code / verify_fund_code
@@ -158,13 +176,7 @@ class TestResolveCodes:
 # ---------------------------------------------------------------------------
 class TestCompressImage:
     def _make_png(self, w: int, h: int) -> bytes:
-        from io import BytesIO
-
-        from PIL import Image
-        img = Image.new("RGB", (w, h), color=(255, 0, 0))
-        buf = BytesIO()
-        img.save(buf, format="PNG")
-        return buf.getvalue()
+        return _png_bytes(w, h)
 
     def test_resize_large_image(self):
         """超大图片缩到最长边 1280px。"""
@@ -195,12 +207,34 @@ class TestCompressImage:
         # JPEG magic bytes
         assert compressed[:3] == b"\xff\xd8\xff"
 
-    def test_invalid_image_returns_original(self):
-        """非图片数据 → 原样返回。"""
-        raw = b"not an image"
-        compressed, mime = ai._compress_image(raw)
-        assert compressed == raw
+    def test_invalid_image_rejected(self):
+        """非图片数据 → 拒绝，不把原始字节传给上游。"""
+        with pytest.raises(ai._ImageValidationError, match="图片无法识别"):
+            ai._compress_image(b"not an image")
+
+    def test_oversized_image_rejected(self, monkeypatch):
+        """像素总量超过上限 → 拒绝。"""
+        monkeypatch.setattr(ai, "_MAX_IMAGE_PIXELS", 100)
+        # 同时接管 Pillow 全局阈值：被测代码不会再写这个全局，
+        # 由 monkeypatch 在用例结束后恢复，避免影响后续用例。
+        monkeypatch.setattr(ai.Image, "MAX_IMAGE_PIXELS", 100)
+        with pytest.raises(ai._ImageValidationError, match="图片像素过大"):
+            ai._compress_image(self._make_png(20, 20))
+
+    def test_webp_accepted(self):
+        """WebP 在允许列表内，照常缩放并转 JPEG。"""
+        compressed, mime = ai._compress_image(_image_bytes("WEBP", 2000, 1000))
+        from io import BytesIO
+
+        from PIL import Image
+        img = Image.open(BytesIO(compressed))
+        assert max(img.size) <= 1280
         assert mime == "image/jpeg"
+
+    def test_unsupported_format_rejected(self):
+        """GIF/BMP 等未列入白名单的格式 → 拒绝并提示支持的格式。"""
+        with pytest.raises(ai._ImageValidationError, match="仅支持 PNG/JPEG/WebP"):
+            ai._compress_image(_image_bytes("GIF"))
 
     def test_rgba_converted_to_rgb(self):
         """RGBA 透明通道转 RGB。"""
@@ -225,9 +259,20 @@ class TestParseScreenshot:
             mock_cfg.AI_VISION_BASE_URL = ""
             mock_cfg.AI_VISION_API_KEY = ""
             mock_cfg.AI_VISION_MODEL = ""
-            r = ai.parse_screenshot(b"img", "transactions")
+            r = ai.parse_screenshot(_png_bytes(), "transactions")
         assert r["ok"] is False
         assert "未配置" in r["error"]
+
+    def test_invalid_image_rejected_before_upstream_call(self):
+        """损坏图片不进入视觉模型请求。"""
+        with patch("zfundpilot.ai.config") as mock_cfg, \
+             patch("zfundpilot.ai.httpx.post") as mock_post:
+            mock_cfg.AI_VISION_BASE_URL = "https://api.test.com/v1"
+            mock_cfg.AI_VISION_API_KEY = "sk-test"
+            mock_cfg.AI_VISION_MODEL = "test-vl"
+            r = ai.parse_screenshot(b"not an image", "transactions")
+        assert r == {"ok": False, "items": [], "error": "图片无法识别，仅支持 PNG/JPEG/WebP 截图"}
+        mock_post.assert_not_called()
 
     def test_success_transactions_mode(self):
         """mock httpx → 返回解析列表。"""
@@ -242,7 +287,7 @@ class TestParseScreenshot:
             mock_cfg.AI_VISION_BASE_URL = "https://api.test.com/v1"
             mock_cfg.AI_VISION_API_KEY = "sk-test"
             mock_cfg.AI_VISION_MODEL = "test-vl"
-            r = ai.parse_screenshot(b"img", "transactions")
+            r = ai.parse_screenshot(_png_bytes(), "transactions")
         assert r["ok"] is True
         assert len(r["items"]) == 1
         assert r["items"][0]["fund_code"] == "005827"
@@ -260,7 +305,7 @@ class TestParseScreenshot:
             mock_cfg.AI_VISION_BASE_URL = "https://api.test.com/v1"
             mock_cfg.AI_VISION_API_KEY = "sk-test"
             mock_cfg.AI_VISION_MODEL = "test-vl"
-            r = ai.parse_screenshot(b"img", "holdings")
+            r = ai.parse_screenshot(_png_bytes(), "holdings")
         assert r["ok"] is True
         assert r["items"][0]["fund_code"] == "005827"
 
@@ -277,7 +322,7 @@ class TestParseScreenshot:
             mock_cfg.AI_VISION_BASE_URL = "https://api.test.com/v1"
             mock_cfg.AI_VISION_API_KEY = "sk-test"
             mock_cfg.AI_VISION_MODEL = "test-vl"
-            ai.parse_screenshot(b"img", "transactions", user_hint="这是支付宝8月的购买记录")
+            ai.parse_screenshot(_png_bytes(), "transactions", user_hint="这是支付宝8月的购买记录")
         _, kwargs = mock_post.call_args
         body = kwargs["json"]
         prompt = body["messages"][0]["content"][0]["text"]
@@ -293,7 +338,7 @@ class TestParseScreenshot:
             mock_cfg.AI_VISION_BASE_URL = "https://api.test.com/v1"
             mock_cfg.AI_VISION_API_KEY = "sk-test"
             mock_cfg.AI_VISION_MODEL = "test-vl"
-            r = ai.parse_screenshot(b"img", "transactions")
+            r = ai.parse_screenshot(_png_bytes(), "transactions")
         assert r["ok"] is False
         assert "401" in r["error"]
 
@@ -308,7 +353,7 @@ class TestParseScreenshot:
             mock_cfg.AI_VISION_BASE_URL = "https://api.test.com/v1"
             mock_cfg.AI_VISION_API_KEY = "sk-test"
             mock_cfg.AI_VISION_MODEL = "test-vl"
-            r = ai.parse_screenshot(b"img", "transactions")
+            r = ai.parse_screenshot(_png_bytes(), "transactions")
         assert r["ok"] is False
         assert "JSON" in r["error"]
 
@@ -320,7 +365,7 @@ class TestParseScreenshot:
             mock_cfg.AI_VISION_BASE_URL = "https://api.test.com/v1"
             mock_cfg.AI_VISION_API_KEY = "sk-test"
             mock_cfg.AI_VISION_MODEL = "test-vl"
-            r = ai.parse_screenshot(b"img", "transactions")
+            r = ai.parse_screenshot(_png_bytes(), "transactions")
         assert r["ok"] is False
         assert r["error"] == "解析失败，请稍后重试"
         assert "secret internal detail" not in r["error"]

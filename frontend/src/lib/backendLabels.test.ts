@@ -114,3 +114,17 @@ describe("translateBackendError 登录限流 429 i18n", () => {
       .toBe("Too many attempts, please try again later")
   })
 })
+
+describe("translateBackendError 截图输入校验 i18n", () => {
+  it("无法识别/仅支持白名单格式 → 英文文案", () => {
+    mocks.lang = "en"
+    expect(translateBackendError("图片无法识别，仅支持 PNG/JPEG/WebP 截图"))
+      .toBe("Unrecognized image. Only PNG/JPEG/WebP screenshots are supported")
+  })
+
+  it("像素超限 → 英文文案", () => {
+    mocks.lang = "en"
+    expect(translateBackendError("图片像素过大，请压缩后重试"))
+      .toBe("Image resolution is too large. Please compress it and try again")
+  })
+})

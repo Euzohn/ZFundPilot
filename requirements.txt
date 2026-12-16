@@ -4,7 +4,7 @@
 # akshare pin 须与 pyproject.toml 同步（CI 与 Docker 装同一版本，消除版本漂移）
 
 akshare==1.20.61
-pandas==2.2.3
+pandas==3.1.2
 numpy==2.1.1
 fastapi==0.139.0
 python-multipart==0.0.34

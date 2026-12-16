@@ -1,31 +1,37 @@
 # ─── 前端构建 ───
-FROM node:22-slim AS frontend-build
+# 基础镜像固定到不可变 digest；升级时由 Dependabot 提交更新。
+# 使用 AWS Public ECR 的 Docker 官方镜像镜像，避免 Docker Hub 在部分网络下不可达。
+# 注意：public.ecr.aws 不走 Docker Hub 的 registry-mirrors 加速，国内拉取说明见 DEPLOY.md §3.1。
+FROM public.ecr.aws/docker/library/node:22-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS frontend-build
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
-RUN npm config set registry https://registry.npmmirror.com && \
-    npm ci
+RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
 # ─── 后端运行 ───
-FROM python:3.11-slim AS backend
+# 基础镜像固定到不可变 digest；升级时由 Dependabot 提交更新。
+FROM public.ecr.aws/docker/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 AS backend
 WORKDIR /app
 
 # 设置时区为 Asia/Shanghai（修复 datetime.now() 返回 UTC 的问题）
 ENV TZ=Asia/Shanghai
 # Debian 官方源 deb.debian.org 在国内服务器极慢（实测 apt 层 17 分钟），
-# 换阿里云镜像（deb822 格式，debian 与 debian-security 条目一并覆盖）
-RUN sed -i 's|deb.debian.org|mirrors.aliyun.com|g' /etc/apt/sources.list.d/debian.sources && \
+# 换阿里云镜像（deb822 格式，debian 与 debian-security 条目一并覆盖）；
+# 保留 HTTPS 证书校验，不使用 apt 的 trusted=yes 之类降级配置。
+RUN sed -i \
+        -e 's|deb.debian.org|mirrors.aliyun.com|g' \
+        -e 's|security.debian.org|mirrors.aliyun.com|g' \
+        -e 's|http://mirrors.aliyun.com|https://mirrors.aliyun.com|g' \
+        /etc/apt/sources.list.d/debian.sources && \
     apt-get update && apt-get install -y --no-install-recommends tzdata libjpeg62-turbo && \
     ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && \
     rm -rf /var/lib/apt/lists/*
 
-# 安装后端依赖（使用阿里云 PyPI 镜像加速）
+# 安装后端依赖（使用官方 PyPI，保留 TLS 证书校验）
 # requirements.txt 与源码分离，依赖不变时 pip install 层缓存命中
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt \
-    -i https://mirrors.aliyun.com/pypi/simple \
-    --trusted-host mirrors.aliyun.com
+RUN pip install --no-cache-dir -r requirements.txt
 
 # 拷贝源码
 COPY src/ src/

@@ -17,7 +17,7 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: desktop-macos-${{ github.ref }}
@@ -27,12 +27,17 @@ jobs:
   build-macos-arm64:
     runs-on: macos-15
     timeout-minutes: 40
+    # 本 workflow 只有这一个 job，末尾的 publish 步骤需要 contents: write 才能建/更新 Release。
+    # job 级 permissions 对全部 step 生效，因此构建/冒烟步骤同样持有写 token（与改动前等价）。
+    # 若要真正只给发布步骤写权限，需拆成 build(read + upload-artifact) 与 release(write + 下载 artifact) 两个 job。
+    permissions:
+      contents: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: npm
@@ -41,7 +46,7 @@ jobs:
             desktop/package-lock.json
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.11"
           cache: pip
@@ -97,7 +102,7 @@ jobs:
         run: ./scripts/build-dmg-macos.sh
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ZFundPilot-macos-arm64
           path: desktop/release/ZFundPilot-*-arm64.dmg

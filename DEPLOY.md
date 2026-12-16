@@ -195,6 +195,15 @@ sudo systemctl daemon-reload && sudo systemctl restart docker
 
 > 阿里云 ECS 也可用专属加速器：登录 [容器镜像服务控制台](https://cr.console.aliyun.com/cn-hangzhou/instances/mirrors) 获取个人加速器地址。
 
+> `registry-mirrors` 只对 Docker Hub（`docker.io`）生效。Dockerfile 的两个基础镜像
+> （`node:22-slim`、`python:3.11-slim`）改从 `public.ecr.aws/docker/library/...` 拉取
+> 并固定到 digest（见 `Dockerfile` 注释），**不经过上面的加速器**。若构建卡在
+> `FROM public.ecr.aws/...`，可任选一种：
+>
+> - 在能出网的机器上 `docker pull` 后用 `docker save | gzip` / `docker load` 导入（digest 不变）；
+> - 给 Docker daemon 配代理（`/etc/systemd/system/docker.service.d/http-proxy.conf`）；
+> - 自建 pull-through cache 并改写 `FROM` 的仓库地址（改地址后需重新固定 digest）。
+
 ### 3.2 克隆 + 配置密码
 
 ```bash
@@ -229,7 +238,10 @@ docker compose up -d --build
 
 容器会自动重启（`restart: always`），服务器重启后无需手动干预。
 
-> Dockerfile 已内置 npm（npmmirror）、pip（阿里云）和 apt（阿里云 Debian 源）国内镜像，构建速度有保障。
+> Dockerfile 只保留 apt 的阿里云 Debian 源（HTTPS；包完整性仍由 Debian `InRelease` 签名校验）；
+> pip 与 npm 均走官方源（PyPI / `registry.npmjs.org`），版本由 `requirements.txt` 与
+> lockfile 固定，不再依赖第三方镜像。基础镜像来自 `public.ecr.aws` 且按 digest 固定，
+> 国内拉取注意事项见 §3.1。
 > Dockerfile 已内置 `TZ=Asia/Shanghai` + `tzdata`，定时任务和 `datetime.now()` 使用正确时区，无需额外配置。
 
 #### 从旧版（root 运行镜像）升级：一次性数据目录迁移

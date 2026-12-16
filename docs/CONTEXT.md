@@ -491,7 +491,7 @@ docker compose up -d --build   # 构建并启动
 ./update.sh                    # git reset --hard origin/main + 智能构建
 ```
 
-- `Dockerfile`: 多阶段（node 22 构建前端 → python 3.11-slim 运行），内置 `TZ=Asia/Shanghai` + `tzdata`，容器内以非 root 用户 `zfundpilot`（UID 1000）运行
+- `Dockerfile`: 多阶段（node 22 构建前端 → python 3.11-slim 运行），基础镜像取自 `public.ecr.aws/docker/library/...` 并固定到 digest（不受 Docker Hub `registry-mirrors` 加速，国内拉取见 `DEPLOY.md` §3.1），内置 `TZ=Asia/Shanghai` + `tzdata`，容器内以非 root 用户 `zfundpilot`（UID 1000）运行
 - `docker-compose.yml`: 单服务 + `data/` 卷 + `restart: always`；`user: "${PUID:-1000}:${PGID:-1000}"` 可按宿主机数据目录属主覆盖（`PUID=0` 为排查逃生门）
 - 端口映射通过 gitignored `docker-compose.override.yml` 设置
 - 多实例部署：`container_name` 通过 `CONTAINER_NAME` 环境变量控制（写在 `.env` 里，`update.sh` 的 `git reset` 不覆盖 `.env`），详见 `DEPLOY.md` § 3.9
@@ -659,6 +659,7 @@ cd frontend && npx tsc --noEmit   # 前端类型检查
 - security: 数据目录权限加固（POSIX）——启动时自动将 `data/` 收紧为 `0700`、其中文件收紧为 `0600`、`data/backups/` 为 `0700`；首次建库在 `get_connection()` 建连后立即收紧 db，WAL/SHM 继承该权限位（原 `init_db` 末尾对 WAL/SHM 的 chmod 因文件已被 SQLite 删除而失效，已移除）；Windows 保持 ACL，Docker 镜像内 `data/` 同步 `chmod 700`，新增 7 例回归（含符号链接不跟随、首启 WAL/SHM 0600、chmod 失败不中断启动）
 - security: 桌面安全边界加固——端口探测与就绪检测不再发送 `X-Desktop-Token`：残留实例用无令牌探测（`/api/auth/status` 401 `desktop_token_required`）识别并沿用原报错，避免双后端共享数据目录；就绪检测改为 `/api/auth/desktop-probe` 的 challenge-response HMAC（只回 proof、`Cache-Control: no-store`、Electron 侧长度校验 + `timingSafeEqual`）；`will-navigate`/`will-redirect` 改严格 origin 比较（阻止 userinfo/端口前缀绕过）；新增桌面探测与同源回归（Node 8 例），后端全量 1930 例通过
 - security: 浏览器安全响应头——新增 `security_headers_middleware` 为 API 与 SPA 统一加 CSP（`script-src 'self'` 等）、`X-Frame-Options: DENY`、`nosniff`、`Referrer-Policy: no-referrer`、`Permissions-Policy`；`/api/*` 强制 `no-store`，静态资源/SPA 不加。HSTS 仅 HTTPS 下发，反代场景只信任 `ZFUNDPILOT_TRUSTED_PROXIES` 来源的 `X-Forwarded-Proto`。`/docs`、`/redoc`、`/docs/oauth2-redirect` 豁免 CSP 以免 Swagger/ReDoc 白屏。首屏主题脚本外置为 `frontend/public/theme-init.js`（满足 `script-src 'self'`，index.html 不再有内联脚本）；新增后端 7 例安全头回归、前端「无内联脚本」断言，后端全量 1937 例、前端 colorTheme 15 例通过
+- security: 构建供应链加固——`Dockerfile` 两个基础镜像（`node:22-slim`、`python:3.11-slim`）改从 `public.ecr.aws/docker/library/...` 拉取并固定到 digest（已核对 digest 与 tag 一致；该仓库不走 Docker Hub `registry-mirrors`，`DEPLOY.md` §3.1 补了国内拉取的三种办法），移除 pip `--trusted-host` 与第三方 npm registry（`npm ci` 本就按 lockfile 走 `registry.npmjs.org`，实测 lockfile 无 npmmirror 残留），apt/pip 保留 HTTPS 证书校验（Debian 包完整性仍由 `InRelease` 签名校验）；GitHub Actions 全部固定到 40 位 commit SHA（4 个 action 共 10 处，已与上游 v7 tag 逐个核对）、`ci.yml` 与 `desktop-macos.yml` 声明只读默认权限；新增 `.github/dependabot.yml` 周更（actions/docker/pip/frontend npm/desktop npm）与 `tests/test_supply_chain.py` 3 例回归（Dockerfile 忽略注释后无降级源且基础镜像带 digest、workflow 无浮动 `uses:` tag（跳过本地 action 与 `docker://`）、每个 workflow 顶层 `permissions` 为只读）。`desktop-macos.yml` 仍是单 job，发布步骤所在 job 保留 `contents: write`（job 级权限对全部 step 生效，与改动前等价），已在注释与 CHANGELOG 说明拆分方向
 
 ### [0.31.0] - 2026-12-06
 

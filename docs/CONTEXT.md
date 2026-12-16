@@ -229,6 +229,7 @@ ZFundPilot/
 - AI: `ai_config.json` 存储 `{base_url, api_key, model, web_search, custom_prompt, vision_base_url, vision_api_key, vision_model}`，其中 `api_key` 和 `vision_api_key` 加密存储（见 `crypto.py`）
 - AI `base_url` 校验：仅允许 http/https；明文 http 仅允许回环地址（`localhost`/`127.0.0.0/8`/`::1`，用于本地 Ollama/vLLM），远程端点必须使用 https，避免 API Key 明文传输；始终拒绝 link-local（云元数据 `169.254.x.x`/`fe80::/10`）与 `.internal`/`.localhost` 域名
 - 定时: `ZFUNDPILOT_NAV_CRON` 环境变量（默认 `0 21 * * 1-5`）
+- 数据权限: `config.secure_path(path, mode)` 为单个文件/目录尽力 chmod（POSIX，失败只 warning），`config.secure_data_permissions()` 在模块导入时把 `data/` 收紧为 0700、其内文件为 0600（跳过内部符号链接，Windows 保持 ACL）；`_atomic_write`、首次建库（`db.get_connection`）、备份目录均复用 `secure_path`
 
 ### crypto.py — 敏感字段加密
 
@@ -653,7 +654,8 @@ cd frontend && npx tsc --noEmit   # 前端类型检查
 - fix: 桌面运行时加固（端口探测 1.5s 超时、sidecar 10 分钟崩溃滚动窗口、日志 5MB×2 轮转、macOS Template 托盘图标；Node 测试 6 例）
 - fix: 基金筛选请求稳定性——基金池过期时先返回本地缓存并在后台单线程刷新（`_UNIVERSE_REFRESH_LOCK` 去重、`config._atomic_write` 原子落盘），网页指标增强改走 `enrich_page_metrics()` 的 2 并发闸门、额度已满立即降级为基础列表，前端用 `AbortController` 取消上一轮筛选并在断连时显示本地化文案；顺带修复 `test_index_classify` 对已失效 `_enrich_with_metrics` 的空补丁（该用例此前会真实联网），新增基金池缓存回归 3 例
 - security: 截图上传输入边界加固（Pillow 10.4.0 → 13.0.0）——`_compress_image()` 只接受 PNG/JPEG/WebP 白名单格式、像素上限 40MP（模块加载时同步收紧 `Image.MAX_IMAGE_PIXELS`）、解压炸弹 warning 提升为异常，先 `verify()` 再解码，损坏/截断/非图片/超限一律在调用视觉模型前拒绝并返回明确文案；`pyproject.toml` 提为 `Pillow>=13.0.0`、`requirements.txt` 固定 `Pillow==13.0.0`，新增 4 例回归（WebP 放行、格式白名单、像素超限、损坏图片不调用上游）
-- security: 运行时依赖安全升级——`python-multipart 0.0.22 → 0.0.34`、`cryptography 46.0.4 → 51.0.1`，`pyproject.toml` 最低版本同步；`pip-audit -r requirements.txt` 无已知漏洞，后端全量 1920 例通过
+- security: 运行时依赖安全升级——`python-multipart 0.0.22 → 0.0.34`、`cryptography 46.0.4 → 51.0.1`，`pyproject.toml` 最低版本同步；`pip-audit -r requirements.txt` 无已知漏洞，后端全量 1924 例通过
+- security: 数据目录权限加固（POSIX）——启动时自动将 `data/` 收紧为 `0700`、其中文件收紧为 `0600`、`data/backups/` 为 `0700`；首次建库在 `get_connection()` 建连后立即收紧 db，WAL/SHM 继承该权限位（原 `init_db` 末尾对 WAL/SHM 的 chmod 因文件已被 SQLite 删除而失效，已移除）；Windows 保持 ACL，Docker 镜像内 `data/` 同步 `chmod 700`，新增 7 例回归（含符号链接不跟随、首启 WAL/SHM 0600、chmod 失败不中断启动）
 
 ### [0.31.0] - 2026-12-06
 

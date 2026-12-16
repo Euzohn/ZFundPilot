@@ -34,8 +34,8 @@ ENV PYTHONPATH=/app/src
 # 复制前端构建产物
 COPY --from=frontend-build /app/frontend/dist frontend/dist/
 
-# 复制数据目录（首次启动自动建表）
-RUN mkdir -p data
+# 复制数据目录（首次启动自动建表）；目录仅允许运行用户访问
+RUN mkdir -p data && chmod 700 data
 
 # 非 root 运行：新建 zfundpilot 用户（UID 1000）并把数据目录属主交给他。
 # bind mount（./data:/app/data）会遮蔽镜像内属主，宿主机目录需 chown 一致（见 DEPLOY.md）。

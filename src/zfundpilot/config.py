@@ -56,8 +56,47 @@ BASE_DIR = os.environ.get("ZFUNDPILOT_HOME") or _default_base_dir()
 DATA_DIR = os.path.join(BASE_DIR, "data")
 DB_PATH = os.path.join(DATA_DIR, "fund.db")
 
+
+def _chmod_private(path: str | os.PathLike[str], mode: int) -> None:
+    """在 POSIX 上尽力收紧路径权限；Windows 交由 ACL 管理。"""
+    if os.name != "posix":
+        return
+    try:
+        os.chmod(os.fspath(path), mode)
+    except OSError:
+        logger.warning("无法设置数据路径权限：%s", path)
+
+
+def secure_path(path: str | os.PathLike[str], mode: int) -> None:
+    """收紧单个数据文件/目录权限，供数据库、备份和原子写复用。"""
+    _chmod_private(path, mode)
+
+
+def secure_data_permissions() -> None:
+    """将 data 目录及其中已有文件收紧为仅当前用户可访问。
+
+    目录 0700、普通文件 0600；跳过 data 内部的符号链接，避免 chmod 跟随到
+    目录外。Windows 不使用 POSIX mode，保持系统 ACL 行为。
+    """
+    if os.name != "posix":
+        return
+    _chmod_private(DATA_DIR, 0o700)
+    for root, dirs, files in os.walk(DATA_DIR):
+        dirs[:] = [
+            name for name in dirs
+            if not os.path.islink(os.path.join(root, name))
+        ]
+        for name in dirs:
+            _chmod_private(os.path.join(root, name), 0o700)
+        for name in files:
+            path = os.path.join(root, name)
+            if not os.path.islink(path):
+                _chmod_private(path, 0o600)
+
+
 # 确保数据目录存在
 os.makedirs(DATA_DIR, exist_ok=True)
+secure_data_permissions()
 
 # ---------------------------------------------------------------------------
 # 业务常量
@@ -91,6 +130,7 @@ def _atomic_write(path: str, data: bytes) -> None:
         with os.fdopen(fd, "wb") as f:
             f.write(data)
         os.replace(tmp, path)
+        secure_path(path, 0o600)
     except BaseException:
         try:
             os.unlink(tmp)

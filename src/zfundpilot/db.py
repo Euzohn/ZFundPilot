@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import sqlite3
 import uuid
 from collections.abc import Iterable, Iterator
@@ -38,7 +39,12 @@ def get_connection(write: bool = False) -> Iterator[sqlite3.Connection]:
     并发时可能读到旧快照后在升级写锁阶段直接失败。``BEGIN IMMEDIATE``
     让写操作按 SQLite 写锁串行化，配合 ``busy_timeout`` 等待而非报错。
     """
+    fresh = not os.path.exists(config.DB_PATH)
     conn = sqlite3.connect(config.DB_PATH)
+    if fresh:
+        # 新建库立即收紧为 0600：SQLite 创建 WAL/SHM 时继承 db 的权限位，
+        # 否则首启期间（init_db 建表/播种）会留下 0644，只能靠 data/ 0700 兜底。
+        config.secure_path(config.DB_PATH, 0o600)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA busy_timeout = 5000")

@@ -553,12 +553,15 @@ def preview_backup(data: bytes) -> Preview:
 def safety_backup_dir() -> Path:
     path = Path(config.DATA_DIR) / "backups"
     path.mkdir(parents=True, exist_ok=True)
+    config.secure_path(path, 0o700)
     return path
 
 
 def _write_safety_backup(payload: bytes) -> str:
     name = f"pre_restore_{_now().strftime('%Y%m%d_%H%M%S_%f')}.zip"
-    (safety_backup_dir() / name).write_bytes(payload)
+    path = safety_backup_dir() / name
+    path.write_bytes(payload)
+    config.secure_path(path, 0o600)
     return name
 
 

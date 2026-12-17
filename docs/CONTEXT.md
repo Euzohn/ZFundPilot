@@ -665,6 +665,7 @@ cd frontend && npx tsc --noEmit   # 前端类型检查
 - chore: Dependabot 降噪——首次运行按每个 ecosystem「上限 5 个 PR」一次开出 11 个（pip 5 + frontend npm 5 + desktop 1，postcss 等被 limit 挤掉）；改为月度调度 + `groups`（minor/patch 合成一个 PR）+ `cooldown.default-days: 7` + limit 2–3，并忽略 `pandas`/`numpy`/`vite`/`vitest` 的 major；安全更新不受分组与 limit 影响，仍单独提
 - chore: 后端依赖升级（合并 Dependabot #15/#17/#18/#19）——`akshare` 1.20.61 → 1.20.78（`pyproject.toml` 同步）、`numpy` 2.1.1 → 2.4.6、`uvicorn[standard]` 0.40.0 → 0.56.0、`httpx` 0.27.2 → 0.29.0；四个 PR 各自的后端 3.11/3.12 全量回归均绿，合并为一次提交避免同一文件串行冲突，合并后按 main CI 复验
 - chore: 依赖维护（合并分组 PR #22/#23）——pandas 2.2.3 → 2.3.3、fastapi 0.139.0 → 0.166.0、bcrypt 5.0.0 → 5.1.0；前端 11 项 minor/patch（Radix 系列、fontsource、@testing-library/dom、@types/node 等），锁文件消重约 1000 行；分组 PR 的 CI 全绿。React 19（#24）与 @testing-library/jest-dom 8（#25）两个 major 仍挂着，需单独评估（React 19 会牵动 react-router 7/testing-library 兼容性）
+- chore: 前端构建链升级（C 档）——vite 5.4.21 → 8.4.4（rolldown 打包）、vitest 2.1.9 → 5.1.2、@vitejs/plugin-react 4.7.0 → 6.3.1；Node 22.12+ 满足两者 engines，plugin-react 6 的 oxc/babel peer 均为 optional；dev-only 的 esbuild/tinypool/@vitest/mocker 等 6 个告警（含 2 critical）随之清除。`vite.config.ts` 仍是标准 `test.*` 配置与 `manualChunks` 对象写法，若 rolldown 不再支持该字段再改 `advancedChunks`。本地只重生成锁文件（resolved 均为 npmjs、integrity 完整），tsc/314 例/build 由 CI 验证
 
 ### [0.31.0] - 2026-12-06
 

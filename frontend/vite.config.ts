@@ -1,6 +1,5 @@
 import { defineConfig } from "vitest/config"
 import react from "@vitejs/plugin-react"
-import path from "path"
 
 // vendor 分组：按模块路径前缀归类，替代 vite 5 时代的 manualChunks 对象写法
 const vendorChunks: Array<[string, RegExp]> = [
@@ -20,7 +19,9 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"),
+      // 用 import.meta.url 而非 __dirname：vite 计划把 configLoader: 'native' 设为默认，
+      // native loader 不支持 __dirname（构建时会告警）
+      "@": new URL("./src", import.meta.url).pathname,
     },
   },
   test: {

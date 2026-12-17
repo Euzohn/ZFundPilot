@@ -41,6 +41,7 @@
 - Dependabot 边界：`react`/`react-dom`/`@types/react`/`@types/react-dom` 的 semver-major 加入 ignore 并关闭 #24——该 PR 只升 `react-dom` 19.3.1 而 `react` 仍 18.3.1，`react-dom@19` 的 peer `react@^19.3.1` 让 `npm ci` 直接 ERESOLVE，`@types/react-dom` 19 也要求 `@types/react` 19；且 `recharts` 2.x 的 peer 仅到 React 18。React 19 迁移改为独立任务：4 个包对齐 19.3 + `recharts` 2 → 3.11（多一个 `react-is` peer）+ 图表视觉验收
 - Dependabot 第二批 major 全部关闭并忽略：`tailwindcss` 3.4.19 → 4.3.5（v4 换引擎、配置改 CSS-first、PostCSS 插件拆包，需独立迁移）、`lucide-react` 0.400 → 1.89（1.x 删过图标别名，33 个文件约 77 个图标名要核对）、`sonner` 1.7.4 → 2.0.8（16 个文件用到 toast，v2 有 API 变更）、`mcp` `<2.0.0` → `<3.0.0`（上限刻意收窄，需按 MCP 协议回归）；同时在仓库设置开启 `delete_branch_on_merge`，并清理已关闭 PR 的 6 个残留分支，远端只剩 `main` 与 `feat/macos-arm64-desktop`
 - Dependabot 第三批：合入 `lucide-react` 0.400.0 → 0.577.0（分组 minor/patch PR #30，CI 前端 `tsc`/314 例/build 全绿，77 个图标名未被删除）；关闭 `tailwind-merge` 2.6.2 → 3.7.3（v3 只支持 Tailwind v4，需与 tailwindcss 大版本一起迁）与 `animejs` 4.5 → 5.0.1（`useCountUp` 一个 hook，动画需肉眼验收），两者 major 一并 ignore
+- Dependabot 策略收敛为「**所有 major 一律手动**」：`pip`、`npm /frontend`、`npm /desktop` 三处改为单条 `dependency-name: "*"` + `version-update:semver-major`，删掉逐包名单（此前每冒出一个新包就要补一条，等于打地鼠）；minor/patch 仍按分组自动提，安全更新不受 `ignore` 限制。docker 保持仅忽略 node/python 的 major（digest 与 minor 照跟）。同批关闭 `jsdom` 25 → 31、`typescript` 5.9 → 7.0、`recharts` 2.15 → 3.11（后者与 React 19 迁移绑定），关闭后远端分支清空为 `main`
 
 ## [0.31.0] - 2026-12-06
 

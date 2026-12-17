@@ -44,13 +44,10 @@ updates:
       python-minor-patch:
         update-types: ["minor", "patch"]
     ignore:
-      # pandas 3 / numpy 3 大版本需要先验证 akshare 生态，手动升级
-      - dependency-name: pandas
-        update-types: ["version-update:semver-major"]
-      - dependency-name: numpy
-        update-types: ["version-update:semver-major"]
-      # mcp 的 <2.0.0 上限刻意收窄，3.x 需按 MCP server 协议回归
-      - dependency-name: mcp
+      # 所有 major 一律手动评估：major 基本等于一次迁移（React 19 / Tailwind 4 /
+      # recharts 3 / TypeScript 7 / pandas 3 ...），自动 PR 只会制造噪音。
+      # Dependabot 的安全更新不受 ignore 限制，漏洞仍会自动提 PR。
+      - dependency-name: "*"
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
@@ -64,36 +61,10 @@ updates:
       frontend-minor-patch:
         update-types: ["minor", "patch"]
     ignore:
-      # vite/vitest 大版本单独升级（会改构建与测试配置）
-      - dependency-name: vite
-        update-types: ["version-update:semver-major"]
-      - dependency-name: vitest
-        update-types: ["version-update:semver-major"]
-      # React 大版本必须 react / react-dom / @types 四个包一起升，且 recharts 2.x
-      # 的 peer 只到 React 18（需先升 recharts 3 并做图表视觉验收）；自动 PR 只会
-      # 提出「react-dom 19 + react 18」这种装不上的半截组合
-      - dependency-name: react
-        update-types: ["version-update:semver-major"]
-      - dependency-name: react-dom
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "@types/react"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "@types/react-dom"
-        update-types: ["version-update:semver-major"]
-      # 下面三个都是「换个版本号就是一次迁移」的 major，自动 PR 只会白开：
-      # tailwindcss 4 = 新引擎 + CSS-first 配置 + PostCSS 插件拆包；
-      # lucide-react 1.x 删过图标别名；sonner 2.x 有 toast API 变更
-      - dependency-name: tailwindcss
-        update-types: ["version-update:semver-major"]
-      - dependency-name: lucide-react
-        update-types: ["version-update:semver-major"]
-      - dependency-name: sonner
-        update-types: ["version-update:semver-major"]
-      # tailwind-merge v3 只支持 Tailwind v4（v3 用于 Tailwind 3），
-      # 与 tailwindcss major 绑定迁移；animejs 5 的动画行为需肉眼验收
-      - dependency-name: tailwind-merge
-        update-types: ["version-update:semver-major"]
-      - dependency-name: animejs
+      # 所有 major 一律手动评估：major 基本等于一次迁移（React 19 / Tailwind 4 /
+      # recharts 3 / TypeScript 7 / pandas 3 ...），自动 PR 只会制造噪音。
+      # Dependabot 的安全更新不受 ignore 限制，漏洞仍会自动提 PR。
+      - dependency-name: "*"
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
@@ -106,3 +77,9 @@ updates:
     groups:
       desktop-minor-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      # 所有 major 一律手动评估：major 基本等于一次迁移（React 19 / Tailwind 4 /
+      # recharts 3 / TypeScript 7 / pandas 3 ...），自动 PR 只会制造噪音。
+      # Dependabot 的安全更新不受 ignore 限制，漏洞仍会自动提 PR。
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

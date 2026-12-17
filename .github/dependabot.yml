@@ -66,6 +66,17 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: vitest
         update-types: ["version-update:semver-major"]
+      # React 大版本必须 react / react-dom / @types 四个包一起升，且 recharts 2.x
+      # 的 peer 只到 React 18（需先升 recharts 3 并做图表视觉验收）；自动 PR 只会
+      # 提出「react-dom 19 + react 18」这种装不上的半截组合
+      - dependency-name: react
+        update-types: ["version-update:semver-major"]
+      - dependency-name: react-dom
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react-dom"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /desktop

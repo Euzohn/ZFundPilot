@@ -89,6 +89,12 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: sonner
         update-types: ["version-update:semver-major"]
+      # tailwind-merge v3 只支持 Tailwind v4（v3 用于 Tailwind 3），
+      # 与 tailwindcss major 绑定迁移；animejs 5 的动画行为需肉眼验收
+      - dependency-name: tailwind-merge
+        update-types: ["version-update:semver-major"]
+      - dependency-name: animejs
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /desktop

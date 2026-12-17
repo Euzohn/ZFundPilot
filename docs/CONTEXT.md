@@ -669,6 +669,7 @@ cd frontend && npx tsc --noEmit   # 前端类型检查
 - chore: `@testing-library/jest-dom` 6.10.0 → 8.0.0——v8 的 peer 为 `vitest >=5 <6`（现有 5.1.2）、`@testing-library/dom >=10 <11`（现有 10.4.2），engines Node ≥22；`src/test/setup.ts` 的 `/vitest` 入口保留，无 matcher 删除。Dependabot #25 因锁文件落后被关，改本地升级
 - chore: React 19 迁移挂起（关闭 Dependabot #24 并在 dependabot.yml忽略 react/react-dom/@types 的 major）——该 PR 只升 `react-dom` 19.3.1 而 `react` 仍是 18.3.1，`react-dom@19` peer 要求 `react@^19.3.1`，装依赖即失败；`recharts` 2.x peer 仅到 React 18。将来迁移清单：`react`/`react-dom`/`@types/react`/`@types/react-dom` 对齐 19.3、`recharts` 2 → 3.11（+`react-is` peer）、图表 `Tooltip`/`Legend`/`activeDot` 视觉验收；本项目侧风险低（仅 `createRoot`，无 `ReactDOM.render`/`findDOMNode`/`react-dom/test-utils`/无参 `useRef()`，`forwardRef` 在 19 仍可用）
 - chore: Dependabot 第二批 major（#26-#29）全部关闭并入 ignore——tailwindcss 4（新引擎/CSS-first 配置/PostCSS 拆包）、lucide-react 1.x（图标别名删除，33 文件约 77 个图标名）、sonner 2.x（toast API 变更，16 文件）、mcp <3.0.0（协议回归）；仓库开启 `delete_branch_on_merge`，并清掉已关闭 PR 的 6 个 dependabot 分支，远端仅剩 `main` 与 `feat/macos-arm64-desktop`
+- chore: 第三批依赖维护——合入 lucide-react 0.400.0 → 0.577.0（#30 分组 PR，前端 tsc/314 例/build 绿，图标名未删）；tailwind-merge 3.x 只支持 Tailwind v4，与 animejs 5.x 一并关闭 major 自动升级并 ignore，留待各自迁移
 
 ### [0.31.0] - 2026-12-06
 

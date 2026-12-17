@@ -35,6 +35,7 @@
 - 前端依赖漏洞修复（`npm audit --omit=dev` 6 个 → 0）：`react-router-dom` 6.30.4 → 7.18.8（跨 v7：`<Link>`/`useNavigate` 反斜杠与 tab 的 open redirect、SSR `deserializeErrors()` 构造函数注入、`matchPath` 尾部斜杠 ReDoS 都只在 7.18.x 修复；项目只用 `BrowserRouter`/`Routes`/`Link`/`useNavigate` 等声明式 API，无 data router/SSR，代码零改动），`postcss` 8.5.16 → 8.5.35，`nanoid` → 3.3.20、`source-map-js` → 1.3.0、`postcss-selector-parser` → 6.1.6（均为传递依赖，锁文件内解决）；顺带 `@testing-library/react` 16.3.3、`autoprefixer` 10.7.1、`@radix-ui/react-alert-dialog` 1.2.5。前端 314 例（37 文件）、`tsc -b`、`build` 全通过；dev-only 的 `vite`/`vitest` 大版本漏洞（6 个，含 2 个 critical）留待单独升级
 - Dependabot 降噪：首次运行按「每个 ecosystem 上限 5 个 PR」一次性开出 11 个 PR，改为 `interval: monthly` + `groups`（minor/patch 合并成单个 PR）+ `cooldown.default-days: 7`（新版本发布一周后再提）+ `open-pull-requests-limit` 降到 2–3；`pandas`/`numpy`/`vite`/`vitest` 的 major 直接忽略（需人工验证后再升）
 - 后端依赖升级（合并 Dependabot #15/#17/#18/#19）：`akshare` 1.20.61 → 1.20.78（`pyproject.toml` 同步 pin）、`numpy` 2.1.1 → 2.4.6、`uvicorn[standard]` 0.40.0 → 0.56.0、`httpx` 0.27.2 → 0.29.0；四项各自 PR 的后端 3.11/3.12 全量回归均通过，合并后按 main CI 复验
+- 依赖维护（合并 Dependabot 分组 PR #22/#23）：后端 `pandas` 2.2.3 → 2.3.3、`fastapi` 0.139.0 → 0.166.0、`bcrypt` 5.0.0 → 5.1.0；前端 11 项 minor/patch（Radix 组件、`@fontsource/*`、`@testing-library/dom`、`@types/node` 等），锁文件顺带消重约 1000 行。两个分组 PR 的 CI（后端 3.11/3.12、前端 314 例、desktop）均绿。仍待人工评估的 major：React 19（#24）、`@testing-library/jest-dom` 8（#25）
 
 ## [0.31.0] - 2026-12-06
 

@@ -49,6 +49,9 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: numpy
         update-types: ["version-update:semver-major"]
+      # mcp 的 <2.0.0 上限刻意收窄，3.x 需按 MCP server 协议回归
+      - dependency-name: mcp
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /frontend
@@ -76,6 +79,15 @@ updates:
       - dependency-name: "@types/react"
         update-types: ["version-update:semver-major"]
       - dependency-name: "@types/react-dom"
+        update-types: ["version-update:semver-major"]
+      # 下面三个都是「换个版本号就是一次迁移」的 major，自动 PR 只会白开：
+      # tailwindcss 4 = 新引擎 + CSS-first 配置 + PostCSS 插件拆包；
+      # lucide-react 1.x 删过图标别名；sonner 2.x 有 toast API 变更
+      - dependency-name: tailwindcss
+        update-types: ["version-update:semver-major"]
+      - dependency-name: lucide-react
+        update-types: ["version-update:semver-major"]
+      - dependency-name: sonner
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm

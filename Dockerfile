@@ -2,7 +2,7 @@
 # 基础镜像固定到不可变 digest；升级时由 Dependabot 提交更新。
 # 使用 AWS Public ECR 的 Docker 官方镜像镜像，避免 Docker Hub 在部分网络下不可达。
 # 注意：public.ecr.aws 不走 Docker Hub 的 registry-mirrors 加速，国内拉取说明见 DEPLOY.md §3.1。
-FROM public.ecr.aws/docker/library/node:22-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS frontend-build
+FROM public.ecr.aws/docker/library/node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS frontend-build
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 # 依赖源默认官方；国内网络可传 --build-arg NPM_REGISTRY=https://registry.npmmirror.com 加速。
@@ -15,7 +15,7 @@ RUN npm run build
 
 # ─── 后端运行 ───
 # 基础镜像固定到不可变 digest；升级时由 Dependabot 提交更新。
-FROM public.ecr.aws/docker/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 AS backend
+FROM public.ecr.aws/docker/library/python:3.15-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d AS backend
 WORKDIR /app
 
 # 设置时区为 Asia/Shanghai（修复 datetime.now() 返回 UTC 的问题）

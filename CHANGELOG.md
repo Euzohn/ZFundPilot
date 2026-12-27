@@ -4,10 +4,7 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-## [0.32.0] - 2026-12-09
-
-### Added
-- macOS Apple Silicon 桌面客户端（Electron + PyInstaller sidecar）：新增 `desktop/`（单实例锁、固定 `127.0.0.1:17653`、sidecar 监督/崩溃重启、托盘、原生下载保存、外链系统浏览器、GitHub Release 更新检查、日志）与 `packaging/`（PyInstaller one-folder、V8/curl_cffi/akshare 收集、`--smoke-test`）。后端增加冻结模式数据目录兜底（macOS `~/Library/Application Support/ZFundPilot`、Windows `%APPDATA%\ZFundPilot`，`ZFUNDPILOT_HOME` 仍优先）、`ZFUNDPILOT_FRONTEND_DIST` 覆盖、桌面启动令牌（`X-Desktop-Token` 防 localhost CSRF/DNS-rebinding）与 `ZFUNDPILOT_DISABLE_SCHEDULER` smoke 隔离。macOS 使用 ad-hoc 签名 + hardened runtime，entitlements/entitlementsInherit 均包含 V8 所需 JIT/未签名可执行内存；DMG 改用系统 `hdiutil` 生成（规避 electron-builder dmgbuild 死锁）。新增 `.github/workflows/desktop-macos.yml`（`macos-15` arm64、Python 3.11、侧车/打包 App 冒烟、tag 触发时上传 draft release）。本地实测 sidecar 178MB、DMG 207MB，`api/static/native` 冒烟与打包 App 冒烟全绿；新增后端 11 例
+## [0.32.1] - 2026-12-27
 
 ### Fixed
 - 基金筛选请求稳定性：基金池过期时先返回本地缓存并在后台单线程刷新（`_UNIVERSE_REFRESH_LOCK` 去重、原子写缓存防半个 JSON），选基请求不再被外部站点阻塞到 20s 超时；网页指标增强改用 Agent 侧 2 并发闸门，额度已满立即降级为基础列表（不排队、不挂 60s 预算），耗时项仍按快照写回；前端用 `AbortController` 取消上一轮未完成筛选请求，断连时显示「无法连接后端服务，请稍后重试」而不是 `Failed to fetch`。顺带修复 `test_index_classify` 对已失效 `_enrich_with_metrics` 的空补丁（该用例此前会真实联网），新增基金池缓存策略回归 3 例；`AGENT_API`/`AGENT_API_EN`/`CONTEXT` 同步缓存与降级语义
@@ -15,13 +12,8 @@
 - 分红日期与 T+1 边界 follow-up：`_date_only()` 对 `2026/1/9` 这类未补零日期真正输出规范的 `2026-01-09`，避免字符串窗口比较失真；T+1 买入的生效日改为优先查询持久化交易日历（覆盖法定节假日/调休），日历缺失或超出覆盖范围时回退为跳过周末。补齐 `CONTEXT`/`DATABASE` 说明及 2 例回归
 - 分红提醒边界补强：`权益登记日` 为 `NaN`/`NaT` 等缺失值时回退 `除息日`（此前会得到 `"nan"` 假日期，按登记日回放份额得 0，误判无持仓而丢弃有效分红、并误清已有 pending 提醒）；`除息日` 非法时跳过该行；15:00 后 T+1 买入跨周末按下一交易日确认，避免周五买入误享周一登记日分红。新增回归 7 例
 - 分红提醒按权益登记日校验历史持仓：此前 `check_dividends()` 只取当前持仓并把基金最近 90 天全部分红直接绑定到当前份额，导致今天首次买入基金（如 008163）也会收到买入前 10-13、11-05、12-04 等历史分红提醒，且预计金额按当前份额虚算。现改为按 `(基金, 渠道)` 回放买入/卖出/再投资流水，计算权益登记日开始时份额；仅登记日前已持有（登记日当天申购、T+1 未确认不享，登记日当天赎回仍享有）才生成提醒，金额使用历史份额。扫描范围扩展为最近 90 天有交易或当前仍持有的渠道，区间内卖出后仍按登记日份额提醒；已有 pending 若登记日无持仓会自动标记 `ignored`。新增 6 例回归
-- 设置页在未设密码时不再隐藏「账户与安全」「Agent 接入」两个页签；新增 `POST /api/auth/setup` 首次设置访问密码（用户名 ≥2 位、密码 6–72 字节，已启用认证后不可重入），设置成功后前端自动登录并刷新。桌面端首次启动可直接在设置页设密码，再启用 Agent 写能力/签发令牌。新增后端 5 例、前端 2 例
-- 桌面端安全与稳定性复查修复：`/api/auth/setup` 仅允许回环客户端（远程/容器改用 `ZFUNDPILOT_PASSWORD` 初始化，避免无密码实例被抢先设密锁死）；桌面启动令牌对 `/api/agent/tools/*` 放行，改由独立 Agent token + scope 鉴权，MCP 等客户端可直连桌面实例；首次设密码后自动登录失败不再误报「设置失败」；「检查更新」增加 10s 超时与超时提示
-- 桌面运行时加固：端口占用探测增加 1.5s 超时；sidecar 崩溃熔断改为 10 分钟滚动窗口（稳定运行后自动清零，第 3 次崩溃即停止重启）；`main.log`/`sidecar.log` 按 5MB 自动轮转并保留 2 份；托盘改用 macOS Template 单色图标，适配深/浅色菜单栏，并在菜单/提示中显示实际本地端口。新增桌面运行时 Node 测试 6 例
 
 ### Changed
-- 桌面端最低系统版本对齐 Electron 45（macOS 13 Ventura+），更新 macOS 15 Gatekeeper「隐私与安全性 → 仍要打开」指引；Electron 主进程尊重 `ZFUNDPILOT_HOME`；CI/构建脚本先装 `requirements.txt` 再装 desktop extra、前端缺依赖自动 `npm ci`；Release 流程兼容 tag 触发生成的 draft
-- 首页桌面端单屏自适应：压缩 hero/快捷入口/数据健康的纵向间距与字号，剩余视口空间自动在内容块上下均分（垂直居中）；`1440×900`、`1280×800` 实测 `scrollHeight == innerHeight`，footer 完整可见且无底部大空白；移动端保持原有自然滚动。纯前端调整，无依赖变更
 - 文档：`CONTEXT` 新增「推送前检查（敏感信息）」规范——每次 push 前检查 diff 与新文件是否含真实 API Key、Agent token、桌面启动令牌、密码、加密主密钥、数据库/备份/日志、bcrypt 密码哈希与 `row_digest` 等真实数据哈希，以及账号个人信息；给出 `git diff origin/main..HEAD` 配合 `grep` 的自检命令、`.gitignore` 覆盖范围与误提交后先轮换再清历史的处置顺序；新增 `scripts/check-secrets.sh` 固化同一套检查（默认扫 `origin/main..HEAD`、工作区改动与未跟踪文件，`--full` 扫全仓已跟踪文件，内置合法假值白名单）
 
 ### Security
@@ -42,6 +34,20 @@
 - Dependabot 第二批 major 全部关闭并忽略：`tailwindcss` 3.4.19 → 4.3.5（v4 换引擎、配置改 CSS-first、PostCSS 插件拆包，需独立迁移）、`lucide-react` 0.400 → 1.89（1.x 删过图标别名，33 个文件约 77 个图标名要核对）、`sonner` 1.7.4 → 2.0.8（16 个文件用到 toast，v2 有 API 变更）、`mcp` `<2.0.0` → `<3.0.0`（上限刻意收窄，需按 MCP 协议回归）；同时在仓库设置开启 `delete_branch_on_merge`，并清理已关闭 PR 的 6 个残留分支，远端只剩 `main` 与 `feat/macos-arm64-desktop`
 - Dependabot 第三批：合入 `lucide-react` 0.400.0 → 0.577.0（分组 minor/patch PR #30，CI 前端 `tsc`/314 例/build 全绿，77 个图标名未被删除）；关闭 `tailwind-merge` 2.6.2 → 3.7.3（v3 只支持 Tailwind v4，需与 tailwindcss 大版本一起迁）与 `animejs` 4.5 → 5.0.1（`useCountUp` 一个 hook，动画需肉眼验收），两者 major 一并 ignore
 - Dependabot 策略收敛为「**所有 major 一律手动**」：`pip`、`npm /frontend`、`npm /desktop` 三处改为单条 `dependency-name: "*"` + `version-update:semver-major`，删掉逐包名单（此前每冒出一个新包就要补一条，等于打地鼠）；minor/patch 仍按分组自动提，安全更新不受 `ignore` 限制。docker 保持仅忽略 node/python 的 major（digest 与 minor 照跟）。同批关闭 `jsdom` 25 → 31、`typescript` 5.9 → 7.0、`recharts` 2.15 → 3.11（后者与 React 19 迁移绑定），关闭后远端分支清空为 `main`
+
+## [0.32.0] - 2026-12-09
+
+### Added
+- macOS Apple Silicon 桌面客户端（Electron + PyInstaller sidecar）：新增 `desktop/`（单实例锁、固定 `127.0.0.1:17653`、sidecar 监督/崩溃重启、托盘、原生下载保存、外链系统浏览器、GitHub Release 更新检查、日志）与 `packaging/`（PyInstaller one-folder、V8/curl_cffi/akshare 收集、`--smoke-test`）。后端增加冻结模式数据目录兜底（macOS `~/Library/Application Support/ZFundPilot`、Windows `%APPDATA%\ZFundPilot`，`ZFUNDPILOT_HOME` 仍优先）、`ZFUNDPILOT_FRONTEND_DIST` 覆盖、桌面启动令牌（`X-Desktop-Token` 防 localhost CSRF/DNS-rebinding）与 `ZFUNDPILOT_DISABLE_SCHEDULER` smoke 隔离。macOS 使用 ad-hoc 签名 + hardened runtime，entitlements/entitlementsInherit 均包含 V8 所需 JIT/未签名可执行内存；DMG 改用系统 `hdiutil` 生成（规避 electron-builder dmgbuild 死锁）。新增 `.github/workflows/desktop-macos.yml`（`macos-15` arm64、Python 3.11、侧车/打包 App 冒烟、tag 触发时上传 draft release）。本地实测 sidecar 178MB、DMG 207MB，`api/static/native` 冒烟与打包 App 冒烟全绿；新增后端 11 例
+
+### Fixed
+- 设置页在未设密码时不再隐藏「账户与安全」「Agent 接入」两个页签；新增 `POST /api/auth/setup` 首次设置访问密码（用户名 ≥2 位、密码 6–72 字节，已启用认证后不可重入），设置成功后前端自动登录并刷新。桌面端首次启动可直接在设置页设密码，再启用 Agent 写能力/签发令牌。新增后端 5 例、前端 2 例
+- 桌面端安全与稳定性复查修复：`/api/auth/setup` 仅允许回环客户端（远程/容器改用 `ZFUNDPILOT_PASSWORD` 初始化，避免无密码实例被抢先设密锁死）；桌面启动令牌对 `/api/agent/tools/*` 放行，改由独立 Agent token + scope 鉴权，MCP 等客户端可直连桌面实例；首次设密码后自动登录失败不再误报「设置失败」；「检查更新」增加 10s 超时与超时提示
+- 桌面运行时加固：端口占用探测增加 1.5s 超时；sidecar 崩溃熔断改为 10 分钟滚动窗口（稳定运行后自动清零，第 3 次崩溃即停止重启）；`main.log`/`sidecar.log` 按 5MB 自动轮转并保留 2 份；托盘改用 macOS Template 单色图标，适配深/浅色菜单栏，并在菜单/提示中显示实际本地端口。新增桌面运行时 Node 测试 6 例
+
+### Changed
+- 桌面端最低系统版本对齐 Electron 45（macOS 13 Ventura+），更新 macOS 15 Gatekeeper「隐私与安全性 → 仍要打开」指引；Electron 主进程尊重 `ZFUNDPILOT_HOME`；CI/构建脚本先装 `requirements.txt` 再装 desktop extra、前端缺依赖自动 `npm ci`；Release 流程兼容 tag 触发生成的 draft
+- 首页桌面端单屏自适应：压缩 hero/快捷入口/数据健康的纵向间距与字号，剩余视口空间自动在内容块上下均分（垂直居中）；`1440×900`、`1280×800` 实测 `scrollHeight == innerHeight`，footer 完整可见且无底部大空白；移动端保持原有自然滚动。纯前端调整，无依赖变更
 
 ## [0.31.0] - 2026-12-06
 

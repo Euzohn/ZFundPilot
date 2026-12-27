@@ -1,6 +1,6 @@
 {
   "name": "zfundpilot-desktop",
-  "version": "0.32.0",
+  "version": "0.32.1",
   "private": true,
   "description": "ZFundPilot macOS desktop client",
   "main": "main.cjs",
